@@ -1,6 +1,6 @@
 import { KIND_NAMES } from "../domain/kinds.js";
 import { STATUSES } from "../domain/status.js";
-import { define, lease, project } from "./shared.js";
+import { define, lease, project, Schema } from "./shared.js";
 
 const whenActive = (extra) => ({ unique: true, partialFilterExpression: { active: true, ...extra } });
 
@@ -11,6 +11,7 @@ export const Task = define("Task", "tasks", {
   title_key: { type: String, required: true },
   description: { type: String, default: "" },
   checklist: [String],
+  checklist_done: { type: [String], default: undefined }, // ticked items of `checklist`
   kind: { type: String, enum: KIND_NAMES, required: true },
   priority: { type: String, enum: ["low", "medium", "high"], default: "medium" },
   labels: [String],
@@ -25,9 +26,15 @@ export const Task = define("Task", "tasks", {
   worktree: String,
   pr_url: String,
   pr_draft: Boolean,
+  pr_state: { type: String, enum: ["OPEN", "CLOSED", "MERGED"] }, // as last seen on GitHub
+  issue_state: { type: String, enum: ["OPEN", "CLOSED"] },
+  review: { type: String, enum: ["none", "approved", "changes_requested"] },
+  ci: { type: new Schema({ state: { type: String, enum: ["pending", "passed", "failed"], required: true }, sha: { type: String, required: true } }, { _id: false }) },
   tests_verified: Boolean,
+  tests_summary: { type: String, maxlength: 1024 }, // one line per check, never command output
   reopened: { type: Number, default: 0 },
-  discord: { thread_id: String, mode: { type: String, enum: ["thread", "plain"] } },
+  reopened_at: Date,
+  discord: { thread_id: String, message_id: String, mode: { type: String, enum: ["thread", "plain"] } },
   started_at: Date,
   finished_at: Date, // PR published
   merged_at: Date,
