@@ -54,7 +54,31 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - ✅ Syntax + MCP smoke test — ab 6 tools register
 - ✅ Hook ke 10 scenario test (temp repo mein): main par commit/sed/redirect/Write block; feature branch par allow; `> /dev/null` ka false positive mila aur fix hua
 
+### v2.1 — Phase 1: audit aur critical fixes
+
+**Upar ke v2.0 record ki 3 baatein ghalat thin (audit mein pata chala):**
+- "Terminal se bhi push block": husky wale projects mein nahi hota. Ab setup saaf batata hai.
+- "Failed tests par PR block": agent `test_command` badal kar bypass kar sakta tha. Ab nahi.
+- "Merge par Discord auto-update": sirf tab jab koi bot tool chale. Ye ab bhi aisa hi hai (Phase 4).
+
+**Theek hua:**
+- Existing issue ki description ab nahi mit-ti; bot sirf apne hisse mein likhta hai
+- `setup_project` ke baad repo clean rehta hai, `start_task` foran chalta hai; private files `.git/info/exclude` mein
+- Test gate sirf project config se; config na ho to draft PR
+- Secrets chhupana; test output Discord par nahi jata
+- Kharab state/settings file overwrite nahi hoti; state par lock + `.bak`
+- Discord outbox: message pehle save, phir send; tarteeb se
+- Worktree crash, Urdu titles ka ghalat duplicate, search fail par duplicate issue
+- Hook dobara likha: naya folder, `git -C`, `Set-Content`, `node -e`, `gh pr merge`, force-push, custom base branch; `feat/main-nav` jaise ghalat blocks khatam
+- Feature branch ab base branch ko track nahi karti
+- `index.js` (708 lines) → `src/` ke chhote modules
+- Automated tests: `npm test` (120 pass, nakli GitHub/Discord)
+- Local git repo: `main` = purana v2.0, `phase-1` = ye kaam. Push nahi hua
+
+**Abhi tak nahi hua:** asli GitHub/Discord par test.
+
 ### Baqi kaam (pending)
+- [ ] Phase 2: database, task state machine, recovery
 - [ ] Discord webhook URL `.env` mein daalna (user karega / dega)
 - [ ] GitHub test repo par pura flow end-to-end test (issue → branch → update → PR)
 - [ ] Kisi asli project mein templates copy kar ke use shuru karna

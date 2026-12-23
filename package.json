@@ -1,10 +1,10 @@
 {
   "name": "task-bot",
-  "version": "1.0.0",
+  "version": "2.1.0",
   "description": "Development Workflow MCP Server - GitHub issues/branches/PRs + Discord tickets",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test \"test/*.test.js\""
   },
   "keywords": [],
   "type": "module",

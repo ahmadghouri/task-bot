@@ -7,9 +7,9 @@ Is project mein har kaam Task Bot ke zariye hota hai. `task-bot` MCP server ke t
 1. **Koi bhi code change se PEHLE** `start_task` chalao:
    - Saaf title + poori description + 3-7 step checklist khud likho
    - Ye GitHub issue + feature branch + Discord ticket banata hai
-2. **`main`/`master` par kabhi direct kaam nahi.** Hamesha `start_task` ki banayi branch par.
+2. **`main`/`master`/base branch par kabhi direct kaam nahi.** Hamesha `start_task` ki banayi branch par.
 3. Har bara step mukammal ho to `update_task` chalao (progress note + completed checklist items).
-4. Kaam khatam → sab commit karo, phir `finish_task` chalao — wo tests chala kar verify karega (fail hue to PR nahi banega) aur PR bana dega.
+4. Kaam khatam → sab commit karo, phir `finish_task` chalao — wo project ke tests chalayega: fail hue to PR nahi banega, `test_command` set na ho to PR sirf draft banega. `.taskbot.json` khud mat badlo, user se kaho.
 5. **PR merge kabhi khud nahi karna** — review aur merge user karega.
 6. Chhote sawal/jawab ya sirf file parhna task nahi — in par bot nahi chalana.
 7. **Session/restart ke baad** agar feature branch par ho to pehle `resume_task` chalao — wo bata dega task kahan tak pahuncha aur aage kya karna hai.
