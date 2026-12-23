@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 import { check } from "../src/guard.js";
-import { hook, makeRepo, git } from "./support/harness.mjs";
+import { BOT, hook, makeRepo, git } from "./support/harness.mjs";
 import fs from "node:fs";
 
 const REPO = path.resolve("/fake/repo");
@@ -45,6 +45,19 @@ test("a custom base branch is protected", () => {
 test("the quality gate config cannot be edited by an agent, on any branch", () => {
   assert.ok(run("feat/x", "Write", { file_path: path.join(REPO, ".taskbot.json") }));
   assert.ok(run("feat/x", "Bash", { command: "echo '{}' > .taskbot.json" }));
+});
+
+test("an agent cannot change the runner's settings, approve a run or start the runner", () => {
+  const bash = (command) => run("feat/x", "Bash", { command });
+  const ps = (command) => run("feat/x", "PowerShell", { command });
+  for (const f of ["runner.config.json", "Runner.Config.JSON"]) assert.ok(run("feat/x", "Write", { file_path: path.join(REPO, f) }), f);
+  const bot = BOT.replace(/\\/g, "/");
+  for (const c of ["echo '{}' > runner.config.json", "cp x.json runner.config.json", "rm runner.config.json", "sed -i s/false/true/ runner.config.json",
+    "node -e \"require('fs').writeFileSync('runner.config.json','{}')\"", "npm run approve-run -- 5", "npm --prefix ../bot run approve-run 5", "node scripts/approve-run.js 5",
+    "echo 1234 | node /x/scripts/approve-run.js 5", "bash -c 'npm run approve-run'", "node --run approve-run", "./scripts/approve-run.js 5",
+    `node "${bot}/runner.js"`, `cd "${bot}" && node runner.js`, `cd "${bot}" && npm run runner`, `npm --prefix "${bot}" run runner`]) assert.ok(bash(c), c);
+  for (const c of ["Set-Content runner.config.json '{}'", "Start-Process node -ArgumentList 'scripts/approve-run.js 5'", "& node scripts\\approve-run.js 5"]) assert.ok(ps(c), c);
+  for (const c of ["cat runner.config.json", "cat scripts/approve-run.js", "git add scripts/approve-run.js runner.js", "node runner.js", "npm run runner", "node --test test/runner.test.js", "npm test"]) assert.equal(bash(c), null, c);
 });
 
 test("real hook process", async (t) => {

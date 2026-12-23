@@ -2,6 +2,7 @@
 // It reads commands, it is not a sandbox: a script can still write files or push. The pre-push hook and
 // GitHub branch protection are the layers behind it.
 import path from "node:path";
+import { BOT_DIR } from "./env.js";
 import { CONFIG_FILE } from "./repo.js";
 import { parse } from "./shell.js";
 
@@ -12,6 +13,21 @@ const SHELLS = new Set(["bash", "sh", "zsh", "dash", "cmd", "powershell", "pwsh"
 const INTERPRETERS = /^(node|deno|bun|python[\d.]*|py|ruby|perl|php)$/;
 const CODE_WRITES =
   /writeFile|appendFile|createWriteStream|copyFile|cpSync|unlink|\brm(Sync|dir|tree)?\s*\(|rename(Sync)?\s*\(|write_(text|bytes)|os\.remove|shutil\.|open\s*\([^)]*,\s*(mode\s*=\s*)?["'][wax]|File\.write|file_put_contents/;
+
+// The local runner is the owner's: agents may not change its settings, approve a run or start it.
+const RUNNER_CONFIG = "runner.config.json";
+const RUNNER_ONLY = "Runner ki setting, approval aur start sirf user khud terminal se karta hai.";
+const STARTERS = new Set(["start", "start-process", "saps", "winpty", "npx", "npm", "pnpm", "yarn", "bun"]);
+const samePlace = (a, b) => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
+const inBot = (dir) => samePlace(dir.slice(0, BOT_DIR.length), BOT_DIR) && /^([\\/]|$)/.test(dir.slice(BOT_DIR.length));
+
+function startsRunner(name, args, dir) {
+  const words = args.flatMap((a) => [a, ...a.split(/[\s,'"]+/)]).filter(Boolean); // Start-Process gets its arguments as one text
+  if (words.some((a) => /(^|[\\/])approve-run(\.[cm]?js)?$/i.test(a))) return true;
+  const paths = words.map((a) => resolvePath(a, dir));
+  if (paths.some((p) => samePlace(p.replace(/\.js$/i, ""), path.join(BOT_DIR, "runner")))) return true;
+  return STARTERS.has(name) && [dir, ...paths].some(inBot) && args.some((a) => /^runner$/i.test(a)); // npm run runner
+}
 
 // Which arguments are written to. "last" = only the destination.
 const BASH_WRITERS = { rm: "all", rmdir: "all", mv: "all", cp: "last", tee: "all", touch: "all", truncate: "all", ln: "last", install: "last" };
@@ -42,6 +58,7 @@ export function check({ tool, input, cwd }, inspect) {
   const checkFile = (file) => {
     if (path.basename(file) === CONFIG_FILE)
       return `${CONFIG_FILE} quality gate ki setting hai, isay sirf user khud badal sakta hai.`;
+    if (path.basename(file).toLowerCase() === RUNNER_CONFIG) return RUNNER_ONLY;
     const b = onProtected(file);
     return b && `'${b}' branch par direct file change mana hai. ${START_FIRST}`;
   };
@@ -78,6 +95,8 @@ export function check({ tool, input, cwd }, inspect) {
   }
 
   function checkCommand(name, args, dir, powershell, bodies, depth) {
+    if (/^approve-run(\.[cm]?js)?$/.test(name)) return RUNNER_ONLY;
+    if ((STARTERS.has(name) || INTERPRETERS.test(name)) && startsRunner(name, args, dir)) return RUNNER_ONLY;
     if (name === "git") return checkGit(args, dir);
     if (name === "gh") return checkGh(args);
     if (name === "eval" || name === "iex" || name === "invoke-expression") return checkScript(args.join(" "), powershell, dir, depth + 1);
@@ -89,8 +108,10 @@ export function check({ tool, input, cwd }, inspect) {
       return checkScript(ps || name === "cmd" ? rest.join(" ") : rest[0] || "", ps, dir, depth + 1);
     }
     if (INTERPRETERS.test(name)) {
+      const code = [...args, ...bodies].join("\n");
+      if (code.toLowerCase().includes(RUNNER_CONFIG) && CODE_WRITES.test(code)) return RUNNER_ONLY;
       const inPlace = name === "perl" && args.some((a) => /^-\w*i/.test(a));
-      const b = (inPlace || CODE_WRITES.test([...args, ...bodies].join("\n"))) && onProtected(dir);
+      const b = (inPlace || CODE_WRITES.test(code)) && onProtected(dir);
       return b ? `'${b}' par script se file change mana hai. ${START_FIRST}` : null;
     }
     if (name === "sed" && args.some((a) => /^(-[a-zA-Z]*i|--in-place)/.test(a))) {
