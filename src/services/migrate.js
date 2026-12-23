@@ -1,6 +1,7 @@
 // Imports the old .git/taskbot-state.json into MongoDB. Safe to run again: imported tasks are recognised.
 import fs from "node:fs";
 import { inTransaction } from "../db/connection.js";
+import { KIND_NAMES } from "../domain/kinds.js";
 import { isActive } from "../domain/status.js";
 import { BotError } from "../errors.js";
 import { NotificationJob, Project, Task, TaskEvent } from "../models/index.js";
@@ -17,7 +18,7 @@ function toTask(branch, t, root) {
   if (!status || !t.issue || !t.title) return null;
   const kind = t.kind || branch.split("/")[0];
   return {
-    title: redact(t.title).slice(0, 200), title_key: titleKey(redact(t.title)), kind: ["feat", "fix", "chore", "docs", "refactor"].includes(kind) ? kind : "chore",
+    title: redact(t.title).slice(0, 200), title_key: titleKey(redact(t.title)), kind: KIND_NAMES.includes(kind) ? kind : "chore",
     priority: t.priority || "medium", agent: t.agent || "AI agent", status, active: isActive(status), version: 1,
     issue: t.issue, issue_url: t.issue_url, branch, base: t.base, worktree: root,
     pr_url: t.pr_url, pr_draft: t.draft, tests_verified: t.tests_verified,

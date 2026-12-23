@@ -44,7 +44,7 @@ async function fakeGh(a) {
       return url;
     }
     case "pr ready": pr.isDraft = a.includes("--undo"); write(d); return "";
-    case "pr view": return pr.state;
+    case "pr view": return a.includes(".state") ? pr.state : JSON.stringify(pr);
   }
   fail("unmocked gh " + a.join(" "));
 }

@@ -22,7 +22,9 @@ export async function loadProject(repo) {
   await connectDb();
   const origin = await git(repo.root, "remote", "get-url", "origin");
   const key = projectKey(origin.ok ? origin.out : "", repo.commonDir);
-  const cfg = projectConfig(repo);
+  const raw = projectConfig(repo);
+  const test = raw.checks?.test || raw.test_command;
+  const cfg = { ...raw, test_command: typeof test === "string" ? test : undefined };
   const set = { name: key.split("/").pop() || key, "discord.enabled": Boolean(setting("DISCORD_WEBHOOK_URL")) };
   const unset = {};
   for (const f of ["base_branch", "test_command", "protected_branches"]) cfg[f] ? (set[f] = redact(cfg[f])) : (unset[f] = 1);

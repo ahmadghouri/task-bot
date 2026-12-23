@@ -1,16 +1,16 @@
 # Plan
 
-Har phase ke baad ruk kar approval. Push, merge, deploy sirf ijazat se.
+Phase 3 se 7 lagataar: har phase test aur local commit ke baad agla. Push, merge, deploy sirf ijazat se.
 
 - [x] **Phase 1** Audit, critical fixes, tests
 - [x] **Phase 2** MongoDB, task states, duplicate rokna, recovery
-- [ ] **Phase 3** Worktrees, zyada quality gates (lint, typecheck, build), merge conflicts
+- [x] **Phase 3** Worktrees, quality gates (lint, typecheck, test, build), merge conflicts, cleanup
 - [ ] **Phase 4** GitHub webhooks (`webhook_events`), Discord ticket sync, daily/weekly reports, Discord commands
 - [ ] **Phase 5** Agent memory (`task_memory`), Claude/Codex/Cursor handover, baqi MCP tools
 - [ ] **Phase 6** Admin dashboard (neeche ke rules), `users` aur permissions
 - [ ] **Phase 7** Multi-agent orchestration, remote agents (optional)
 
-Phase 3 se pehle: asli GitHub/Discord par ek test. Dashboard us test ke pass hone se pehle shuru nahi hoga.
+Asli GitHub/Discord par test abhi baqi hai (user ki ijazat aur webhook URL chahiye). Tab tak sab tests nakli GitHub/Discord par.
 
 ## Database rules (sab phases)
 

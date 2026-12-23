@@ -17,7 +17,7 @@ test("configured tests pass: ready PR", async (t) => {
   assert.match((await finish()).text, /review ke liye ready/);
   const [pr] = x.db().prs;
   assert.equal(pr.isDraft, false);
-  assert.match(pr.body, /^Closes #1[\s\S]*✅ passed: `exit 0`/);
+  assert.match(pr.body, /^Closes #1[\s\S]*\| test \| `exit 0` \| ✅ passed \| \d+s \|[\s\S]*## Changes\n```\nf0\./);
   assert.ok(!/claude/i.test(pr.body), "no AI attribution");
   assert.equal((await x.tasks())[0].status, "review");
 });
@@ -64,5 +64,24 @@ test("PR failure can be retried", async (t) => {
   x.edit((d) => { d.fail = {}; });
   assert.ok(!(await finish()).isError);
   assert.equal(x.db().prs.length, 1);
+});
+test("a conflict with the base blocks the PR before checks run; resolving it unblocks", async (t) => {
+  const x = makeRepo(t), s = await x.server();
+  x.configure({ test_command: "exit 0" });
+  await s.start();
+  const edit = (text) => { fs.writeFileSync(x.dir + "/a.txt", text); git(x.dir, "commit", "-qam", text); };
+  edit("mine");
+  git(x.dir, "switch", "-q", "main");
+  edit("theirs");
+  git(x.dir, "push", "-q", "origin", "main");
+  git(x.dir, "switch", "-q", "feat/1-add-login");
+  const r = await s.call("finish_task", { summary: "s" });
+  assert.equal(r.code, "MERGE_CONFLICT");
+  assert.match(r.text, /a\.txt/);
+  assert.equal(git(x.dir, "status", "--porcelain"), "", "working tree untouched");
+  assert.equal((await x.tasks())[0].status, "in_progress");
+  assert.equal(x.db().prs.length, 0);
+  git(x.dir, "merge", "-q", "-X", "ours", "origin/main");
+  assert.match((await s.call("finish_task", { summary: "s" })).text, /review ke liye ready/);
 });
 });

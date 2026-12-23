@@ -1,3 +1,4 @@
+import { KIND_NAMES } from "../domain/kinds.js";
 import { STATUSES } from "../domain/status.js";
 import { define, lease, project } from "./shared.js";
 
@@ -10,7 +11,7 @@ export const Task = define("Task", "tasks", {
   title_key: { type: String, required: true },
   description: { type: String, default: "" },
   checklist: [String],
-  kind: { type: String, enum: ["feat", "fix", "chore", "docs", "refactor"], required: true },
+  kind: { type: String, enum: KIND_NAMES, required: true },
   priority: { type: String, enum: ["low", "medium", "high"], default: "medium" },
   labels: [String],
   agent: { type: String, default: "AI agent", maxlength: 100 },

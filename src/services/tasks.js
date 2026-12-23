@@ -51,6 +51,6 @@ export function transition(task, to, { set, unset, inc, note, notify } = {}) {
   return change(task, { status: task.status }, update, { type: "status", from: task.status, to, note, notify });
 }
 
-export const record = (task, { type = "progress", set = {}, note, notify } = {}) => change(task, {}, { $set: set }, { type, note, notify });
+export const record = (task, { type = "progress", set = {}, unset, note, notify } = {}) => change(task, {}, { $set: set, ...(unset && { $unset: unset }) }, { type, note, notify });
 
 export const advance = (task, to, options) => (task.status === to ? record(task, options) : transition(task, to, options));

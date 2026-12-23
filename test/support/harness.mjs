@@ -66,10 +66,11 @@ export function makeRepo(t, over = {}) {
     queued: async () => NotificationJob.countDocuments({ status: "pending", task: { $in: (await x.tasks()).map((t) => t._id) } }),
     commit: (name = "f" + Math.random()) => { fs.writeFileSync(path.join(dir, name), "x"); git(dir, "add", "-A"); git(dir, "commit", "-qm", name); },
     configure: (cfg) => { fs.appendFileSync(path.join(dir, ".git", "info", "exclude"), "/.taskbot.json\n"); fs.writeFileSync(path.join(dir, ".taskbot.json"), JSON.stringify(cfg)); },
-    server: async (env = {}) => {
+    server: async (env = {}, cwd) => {
       const client = new Client({ name: "test", version: "1" });
       const mock = new URL("./mock.mjs", import.meta.url).href;
       await client.connect(new StdioClientTransport({
+        cwd,
         command: process.execPath,
         args: ["--import", mock, path.join(BOT, "index.js")],
         env: { ...process.env, FAKE_DB: file, ...over.env, ...env },

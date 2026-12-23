@@ -1,6 +1,6 @@
 {
   "name": "task-bot",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Development Workflow MCP Server - GitHub issues/branches/PRs + Discord tickets",
   "main": "index.js",
   "scripts": {
