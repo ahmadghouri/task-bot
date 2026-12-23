@@ -55,9 +55,9 @@ export const AuditLog = define("AuditLog", "audit_logs", {
   project: { type: ObjectId, ref: "Project" },
   task: { type: ObjectId, ref: "Task" },
   session: String,
-  actor: String, // who asked, when it was not an agent: "discord:<user id>"
+  actor: String, // who asked, when it was not an agent: "discord:<user id>", "dashboard:<user id>"
   duration_ms: Number,
-}, [[{ project: 1, created_at: -1 }]], APPEND_ONLY);
+}, [[{ project: 1, created_at: -1 }], [{ created_at: -1 }]], APPEND_ONLY);
 
 export const AgentSession = define("AgentSession", "agent_sessions", {
   _id: String,
