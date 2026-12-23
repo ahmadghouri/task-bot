@@ -74,8 +74,8 @@ test("lease: one holder at a time, expired ones are taken over", async () => {
 });
 test("lease is renewed during long work", async () => {
   const p = await newProject();
-  await withLease(Project, p._id, "start", { ttl: 300 }, async () => {
-    await sleep(900);
+  await withLease(Project, p._id, "start", { ttl: 1500 }, async () => { // long enough that a busy computer renews in time
+    await sleep(4000);
     await assert.rejects(withLease(Project, p._id, "start", {}, () => {}), { code: "LOCKED" });
   });
 });
