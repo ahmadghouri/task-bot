@@ -9,3 +9,5 @@ Is project mein `task-bot` MCP server ke tools se kaam hota hai:
 5. Restart ke baad `resume_task`. Force-push mana hai, aur `.taskbot.json` sirf user badalta hai.
 6. Commit ya PR mein AI ka naam nahi. `finish_task` push karta hai, is liye pehle user se poocho.
 7. PR se pehle `run_task_checks`. Doosra agent saath kaam kar raha ho to `start_task` ko `worktree: true` do aur us folder mein kaam karo. `cleanup_task` ka `confirm` sirf user ke kehne par.
+8. Shuru mein `get_project_context`, naye task se pehle `find_existing_task`. Doosre agent ka task lena ho to `resume_task` phir `get_task_context`; "Record check" ki warnings dekho.
+9. Faislay, plan, bugs, fixes `save_task_memory` se; chhorne se pehle `pending` aur `next_step`. Code, secrets, customer data nahi. Rukawat: `report_blocker`. Bara hissa: `create_subtask`. Bahar chale tests: `report_tests` (verified nahi).
