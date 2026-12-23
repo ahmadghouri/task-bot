@@ -14,6 +14,7 @@ import type { LinkedTask, TaskDetail } from "./types"
 export function RelatedCard({ task }: { task: TaskDetail }) {
   const { parent, depends_on, subtasks } = task
   const none = !parent && !depends_on.items.length && !subtasks.items.length
+  if (none) return null
   return (
     <Card>
       <CardHeader>
@@ -23,11 +24,6 @@ export function RelatedCard({ task }: { task: TaskDetail }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {none && (
-          <p className="text-sm text-muted-foreground">
-            No parent, dependencies or subtasks to show.
-          </p>
-        )}
         {parent && <TaskGroup title="Parent" items={[parent]} />}
         {depends_on.items.length > 0 && (
           <TaskGroup

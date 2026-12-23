@@ -24,7 +24,7 @@ export function AnalyticsPage() {
   const breakdown = useApi<TaskBreakdown>(problem ? null : "/api/analytics/breakdown", params)
 
   return (
-    <Page title="Analytics" description={`Task and check trends in the selected project, or in all projects you can see. Without dates: the ${defaultRangeText(interval)}.`}>
+    <Page title="Charts" description={`Task and check trends in the selected project, or in all projects you can see. Without dates: the ${defaultRangeText(interval)}.`}>
       <div className="flex flex-col gap-4">
         <FilterBar active={interval !== "daily" || Boolean(from || to)} onReset={() => setFilters({ interval: "daily", from: "", to: "" })}>
           <ToggleGroup

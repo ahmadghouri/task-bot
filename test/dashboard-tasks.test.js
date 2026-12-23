@@ -36,6 +36,10 @@ test("the list has active tasks first, then the newest change", async () => {
 test("filters, search and order", async () => {
   assert.deepEqual(titles(await list({ status: "active" })), ["Fix (login) [bug]", "Add login"]);
   assert.deepEqual(titles(await list({ status: "closed" })), ["Old work"]);
+  const all = await list({ pageSize: 100 });
+  const groups = { needs_you: ["review", "blocked", "testing_failed"], working: ["planning", "in_progress", "testing"], done: ["merged", "completed"] };
+  for (const [status, members] of Object.entries(groups))
+    assert.deepEqual(titles(await list({ status, pageSize: 100 })), titles({ items: all.items.filter((t) => members.includes(t.status)) }), status);
   assert.deepEqual(titles(await list({ status: "in_progress" })), ["Add login"]);
   assert.deepEqual(titles(await list({ kind: "fix", priority: "low" })), ["Fix (login) [bug]"]);
   assert.deepEqual(titles(await list({ q: "LOGIN", sort: "oldest" })), ["Add login", "Fix (login) [bug]"]);

@@ -8,8 +8,14 @@ import type { TaskList } from "./types"
 const FILTERS = { q: "", status: "", kind: "", priority: "" }
 const DEFAULTS = { ...FILTERS, sort: "recent", page: "1", pageSize: "20" }
 
+export const TABS = [
+  { value: "all", label: "All" },
+  { value: "needs_you", label: "Need you" },
+  { value: "working", label: "Agents working" },
+  { value: "done", label: "Done" },
+]
 export const STATUS_OPTIONS = [
-  { value: "active", label: "All active" },
+  { value: "active", label: "All open" },
   { value: "closed", label: "All closed" },
   ...optionsOf(STATUS),
 ]

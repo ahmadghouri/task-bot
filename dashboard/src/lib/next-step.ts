@@ -1,0 +1,46 @@
+// Says in one sentence what happens next with a task, and who has to act.
+export type NextStep = { who: "you" | "agent" | "nobody"; text: string }
+
+type Input = {
+  status: string | null
+  pr_url?: string | null
+  review?: string | null
+  reason?: string | null
+}
+
+const you = (text: string): NextStep => ({ who: "you", text })
+const agent = (text: string): NextStep => ({ who: "agent", text })
+const nobody = (text: string): NextStep => ({ who: "nobody", text })
+
+export function nextStep({ status, pr_url, review, reason }: Input): NextStep {
+  switch (status) {
+    case "review":
+      if (review === "changes_requested")
+        return you("Changes were requested. Ask the agent to continue.")
+      return you(
+        pr_url
+          ? "Check the pull request and merge it."
+          : "Check the work on GitHub."
+      )
+    case "blocked":
+      return you(reason ? `Blocked: ${reason}` : "Blocked. Help the agent.")
+    case "testing_failed":
+      return you("Tests failed. Ask the agent to fix them.")
+    case "testing":
+      return agent("Checks are running.")
+    case "in_progress":
+      return agent("The agent is working on it.")
+    case "planning":
+      return agent("The agent is getting started.")
+    case "backlog":
+      return nobody("Not started yet.")
+    case "merged":
+      return nobody("Merged. The issue is still open.")
+    case "completed":
+      return nobody("Done.")
+    case "cancelled":
+      return nobody("Cancelled.")
+    default:
+      return nobody("Unknown.")
+  }
+}

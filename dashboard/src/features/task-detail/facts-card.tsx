@@ -3,7 +3,6 @@ import {
   CiBadge,
   PriorityBadge,
   ReviewBadge,
-  StatusBadge,
   UnverifiedBadge,
 } from "@/components/status"
 import { Badge } from "@/components/ui/badge"
@@ -14,28 +13,10 @@ import { Fact, Facts } from "./facts"
 import { humanize } from "./model"
 import type { TaskDetail } from "./types"
 
-export function FactsCard({ task }: { task: TaskDetail }) {
-  const { durations } = task
+// What most people want to know.
+export function MainFacts({ task }: { task: TaskDetail }) {
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Overview</CardTitle>
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={task.status} />
-          <PriorityBadge priority={task.priority} />
-          <Badge variant="outline">{humanize(task.type)}</Badge>
-          {task.reopened > 0 && (
-            <Badge variant="outline">
-              Reopened {formatNumber(task.reopened)}×
-            </Badge>
-          )}
-          {task.labels.map((label, i) => (
-            <Badge key={i} variant="secondary">
-              {label}
-            </Badge>
-          ))}
-        </div>
-      </CardHeader>
       <CardContent>
         <Facts>
           <Fact label="Project">
@@ -53,6 +34,47 @@ export function FactsCard({ task }: { task: TaskDetail }) {
           <Fact label="Pull request">
             <PullRequest pr={task.pr} />
           </Fact>
+          <Fact label="Tests">
+            <TestsState verified={task.tests_verified} />
+          </Fact>
+          <Fact label="Priority">
+            <PriorityBadge priority={task.priority} />
+          </Fact>
+          <Fact label="Started">{formatDateTime(task.started_at)}</Fact>
+          <Fact label="Time spent">
+            {formatDuration(task.durations.development_ms)}
+            {task.durations.development_running && (
+              <span className="text-muted-foreground">so far</span>
+            )}
+          </Fact>
+        </Facts>
+      </CardContent>
+    </Card>
+  )
+}
+
+export function MoreFacts({ task }: { task: TaskDetail }) {
+  const { durations } = task
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Details</CardTitle>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">{humanize(task.type)}</Badge>
+          {task.reopened > 0 && (
+            <Badge variant="outline">
+              Reopened {formatNumber(task.reopened)}×
+            </Badge>
+          )}
+          {task.labels.map((label, i) => (
+            <Badge key={i} variant="secondary">
+              {label}
+            </Badge>
+          ))}
+        </div>
+      </CardHeader>
+      <CardContent>
+        <Facts>
           <Fact label="Branch">{task.branch ?? "—"}</Fact>
           <Fact label="Base branch">{task.base ?? "—"}</Fact>
           <Fact label="Review">
@@ -68,15 +90,6 @@ export function FactsCard({ task }: { task: TaskDetail }) {
               "—"
             )}
           </Fact>
-          <Fact label="Tests at last publish">
-            <TestsState verified={task.tests_verified} />
-          </Fact>
-          <Fact label="Development time">
-            {formatDuration(durations.development_ms)}
-            {durations.development_running && (
-              <span className="text-muted-foreground">so far</span>
-            )}
-          </Fact>
           <Fact label="In this status">
             {formatDuration(durations.status_ms)}
             {durations.status_since && (
@@ -86,7 +99,6 @@ export function FactsCard({ task }: { task: TaskDetail }) {
             )}
           </Fact>
           <Fact label="Created">{formatDateTime(task.created_at)}</Fact>
-          <Fact label="Started">{formatDateTime(task.started_at)}</Fact>
           <Fact label="Pull request published">
             {formatDateTime(task.finished_at)}
           </Fact>
@@ -127,7 +139,7 @@ function PullRequest({ pr }: { pr: TaskDetail["pr"] }) {
 
 function TestsState({ verified }: { verified: boolean | null }) {
   if (verified === null) return "—"
-  if (verified) return <Badge variant="outline">Verified</Badge>
+  if (verified) return <Badge variant="secondary">Passed</Badge>
   return (
     <UnverifiedBadge reason="The project's own checks did not all run and pass when the pull request was published." />
   )

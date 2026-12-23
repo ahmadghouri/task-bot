@@ -147,6 +147,14 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - Browser mein farzi data aur nakli Discord ke saath add, ghalat URL, change aur remove dekhe
 - **Verify nahi hua:** asli Discord URL ke saath ye page
 
+### v2.9 — Dashboard asaan kiya
+- Home: sab se upar "Your turn", har task ke saath ek jumla ke kya karna hai aur ek button. Neeche agents ka chalta kaam aur taaza khabrein. "How it works" 4 qadam mein
+- Menu: roz ke 4 pages (Home, Tasks, Board, Projects), Settings, aur baqi sab "More" ke andar
+- Tasks: tabs (All, Need you, Agents working, Done) aur "What next" column. Baqi filters "More filters" mein
+- Task page: sab se upar agla qadam; branch, CI, Discord waghera "Technical details" mein
+- Rang: shadcn/ui ka blue theme. Koi page ya data nahi hataya
+- Tests: dashboard ke 174/174 pass, typecheck, lint, build pass. Browser mein farzi data par desktop aur phone dekhe
+
 ### Baqi kaam (pending)
 - [x] Asli test, alag private repo aur asli Discord webhook par: setup, issue, branch, checklist update, checks (2/2 pass), PR. Bot ne Discord par har qadam "done" bataya
 - [ ] Asli test baqi: merge ke baad ki haalat, GitHub webhooks, Discord bot, do agents ka handover, runner

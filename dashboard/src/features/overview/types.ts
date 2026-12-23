@@ -19,8 +19,15 @@ export type AttentionTask = {
   updated_at: string | null
 }
 
-export type BlockedTask = AttentionTask & { blocked_since: string | null; reason: string | null }
-export type FailingCheck = { check: string | null; at: string | null; timed_out: boolean }
+export type BlockedTask = AttentionTask & {
+  blocked_since: string | null
+  reason: string | null
+}
+export type FailingCheck = {
+  check: string | null
+  at: string | null
+  timed_out: boolean
+}
 export type FailingTask = AttentionTask & { failing_checks: FailingCheck[] }
 
 export type AttentionList<T> = { items: T[]; total: number }
@@ -28,7 +35,12 @@ export type AttentionList<T> = { items: T[]; total: number }
 export type Overview = {
   generated_at: string
   projects: number
-  tasks: { total: number; active: number; statuses: Record<string, number>; truncated: boolean }
+  tasks: {
+    total: number
+    active: number
+    statuses: Record<string, number>
+    truncated: boolean
+  }
   attention: {
     blocked: AttentionList<BlockedTask>
     checks_failing: AttentionList<FailingTask> & { truncated: boolean }

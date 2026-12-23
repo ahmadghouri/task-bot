@@ -97,7 +97,7 @@ Ek task par ek waqt mein ek agent: `start_task`, `resume_task` aur `claim_task` 
 ## Kai projects, kai Discord channels
 
 1. Har project ke folder mein ek dafa "setup_project chalao". Bot har project ke tasks alag rakhta hai.
-2. Har channel ka apna webhook banayein. Phir dashboard → **Integrations** → **Discord channels** mein project ke saamne **Add webhook** dabayein aur URL paste karein. Bot Discord se pooch kar save karta hai, restart nahi chahiye.
+2. Har channel ka apna webhook banayein. Phir dashboard → **Discord and settings** → **Discord channels** mein project ke saamne **Add webhook** dabayein aur URL paste karein. Bot Discord se pooch kar save karta hai, restart nahi chahiye.
 3. Dashboard ke baghair: bot ki `.env` mein khud likhein. Naam ka aakhri hissa GitHub repo ka naam hai, bare huroof mein, `-` aur `.` ki jagah `_`. `setup_project` sahi naam bata deta hai:
    ```
    DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/...

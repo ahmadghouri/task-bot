@@ -8,6 +8,8 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 
+import { Progress } from "@/components/ui/progress"
+
 import { checklistSummary } from "./model"
 import type { TaskDetail } from "./types"
 
@@ -15,7 +17,7 @@ export function DescriptionCard({ task }: { task: TaskDetail }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Description</CardTitle>
+        <CardTitle>What was asked</CardTitle>
         {task.description_truncated && (
           <CardDescription>
             Only the beginning of a long description is shown.
@@ -44,11 +46,18 @@ export function DescriptionCard({ task }: { task: TaskDetail }) {
 
 export function ChecklistCard({ task }: { task: TaskDetail }) {
   const summary = checklistSummary(task)
+  const done = task.checklist_done?.filter(Boolean).length
   return (
     <Card>
       <CardHeader>
         <CardTitle>Checklist</CardTitle>
         {summary && <CardDescription>{summary}</CardDescription>}
+        {done !== undefined && task.checklist.length > 0 && (
+          <Progress
+            value={(done / task.checklist.length) * 100}
+            aria-label="Checklist progress"
+          />
+        )}
       </CardHeader>
       <CardContent>
         {task.checklist.length ? (

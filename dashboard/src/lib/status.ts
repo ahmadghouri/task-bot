@@ -1,5 +1,6 @@
 // The one place that says how a recorded value is named, coloured and pictured. Unknown values keep their own name.
 import {
+  ArrowUpIcon,
   BanIcon,
   CheckCheckIcon,
   CircleCheckIcon,
@@ -35,20 +36,20 @@ export const STATUS: Looks = {
   },
   testing: { label: "Testing", variant: "secondary", icon: FlaskConicalIcon },
   testing_failed: {
-    label: "Testing failed",
+    label: "Tests failed",
     variant: "destructive",
     icon: CircleXIcon,
   },
   blocked: { label: "Blocked", variant: "destructive", icon: OctagonAlertIcon },
-  review: { label: "In review", variant: "default", icon: EyeIcon },
+  review: { label: "Ready for review", variant: "default", icon: EyeIcon },
   merged: { label: "Merged", variant: "secondary", icon: GitMergeIcon },
   completed: { label: "Completed", variant: "secondary", icon: CheckCheckIcon },
   cancelled: { label: "Cancelled", variant: "outline", icon: BanIcon },
 }
 
 export const PRIORITY: Looks = {
-  high: { label: "High", variant: "default" },
-  medium: { label: "Medium", variant: "secondary" },
+  high: { label: "High", variant: "secondary", icon: ArrowUpIcon },
+  medium: { label: "Medium", variant: "outline" },
   low: { label: "Low", variant: "outline" },
 }
 

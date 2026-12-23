@@ -1,6 +1,11 @@
+import { useState } from "react"
+import { SlidersHorizontalIcon } from "lucide-react"
+
 import { DataTable } from "@/components/data-table"
 import { FilterBar, SearchFilter, SelectFilter } from "@/components/filters"
 import { AsyncView, Page } from "@/components/page"
+import { Button } from "@/components/ui/button"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 import { taskColumns } from "./columns"
 import {
@@ -8,47 +13,74 @@ import {
   PRIORITY_OPTIONS,
   SORT_OPTIONS,
   STATUS_OPTIONS,
+  TABS,
   useTasks,
 } from "./use-tasks"
 
 export function TasksPage() {
   const { state, filters, setFilters, filtered, reset } = useTasks()
+  const isTab = TABS.some((tab) => tab.value === (filters.status || "all"))
+  const [more, setMore] = useState(
+    !isTab || Boolean(filters.priority || filters.kind)
+  )
   return (
-    <Page
-      title="Tasks"
-      description="Every task the agents work on or worked on."
-    >
+    <Page title="Tasks" description="Everything you asked the agents to do.">
+      <Tabs
+        value={isTab ? filters.status || "all" : ""}
+        onValueChange={(tab) =>
+          setFilters({ status: tab === "all" ? "" : tab })
+        }
+        className="max-w-full overflow-x-auto overflow-y-hidden"
+      >
+        <TabsList aria-label="Which tasks to show">
+          {TABS.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value}>
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       <FilterBar active={filtered} onReset={reset}>
         <SearchFilter
           label="Title or number"
           value={filters.q}
           onChange={(q) => setFilters({ q })}
         />
-        <SelectFilter
-          label="Status"
-          value={filters.status}
-          options={STATUS_OPTIONS}
-          onChange={(status) => setFilters({ status })}
-        />
-        <SelectFilter
-          label="Priority"
-          value={filters.priority}
-          options={PRIORITY_OPTIONS}
-          onChange={(priority) => setFilters({ priority })}
-        />
-        <SelectFilter
-          label="Type"
-          value={filters.kind}
-          options={KIND_OPTIONS}
-          onChange={(kind) => setFilters({ kind })}
-        />
-        <SelectFilter
-          label="Sort"
-          value={filters.sort}
-          options={SORT_OPTIONS}
-          allLabel={null}
-          onChange={(sort) => setFilters({ sort })}
-        />
+        {!more && (
+          <Button variant="outline" onClick={() => setMore(true)}>
+            <SlidersHorizontalIcon data-icon="inline-start" />
+            More filters
+          </Button>
+        )}
+        {more && (
+          <>
+            <SelectFilter
+              label="Status"
+              value={isTab ? "" : filters.status}
+              options={STATUS_OPTIONS}
+              onChange={(status) => setFilters({ status })}
+            />
+            <SelectFilter
+              label="Priority"
+              value={filters.priority}
+              options={PRIORITY_OPTIONS}
+              onChange={(priority) => setFilters({ priority })}
+            />
+            <SelectFilter
+              label="Type"
+              value={filters.kind}
+              options={KIND_OPTIONS}
+              onChange={(kind) => setFilters({ kind })}
+            />
+            <SelectFilter
+              label="Sort"
+              value={filters.sort}
+              options={SORT_OPTIONS}
+              allLabel={null}
+              onChange={(sort) => setFilters({ sort })}
+            />
+          </>
+        )}
       </FilterBar>
       <AsyncView state={state}>
         {(data) => (
@@ -67,7 +99,7 @@ export function TasksPage() {
             emptyText={
               filtered
                 ? "Change or reset the filters."
-                : "A task appears here when an agent calls start_task."
+                : "Tell your agent what to build or fix, and the task appears here."
             }
           />
         )}

@@ -1,8 +1,8 @@
 import type { ColumnDef } from "@/components/data-table"
-import { ExternalLink, ProjectLink, TaskLink } from "@/components/links"
-import { PriorityBadge, StatusBadge } from "@/components/status"
+import { ExternalLink, TaskLink } from "@/components/links"
+import { StatusBadge } from "@/components/status"
 import { EMPTY, formatDateTime, formatRelative } from "@/lib/format"
-import { kindLabel } from "@/lib/status"
+import { nextStep } from "@/lib/next-step"
 
 import type { TaskRow } from "./types"
 
@@ -12,13 +12,12 @@ export const taskColumns: ColumnDef<TaskRow>[] = [
   {
     id: "task",
     header: "Task",
-    className: "min-w-48 whitespace-normal sm:min-w-64",
+    className: "min-w-48 whitespace-normal",
     cell: ({ row: { original: task } }) => (
       <div className="flex flex-col gap-1">
         <TaskLink task={task} />
         <span className="text-xs text-muted-foreground">
-          {kindLabel(task.kind)}
-          {task.agent && ` · ${task.agent}`}
+          {[task.project.name, task.agent].filter(Boolean).join(" · ")}
         </span>
       </div>
     ),
@@ -29,24 +28,17 @@ export const taskColumns: ColumnDef<TaskRow>[] = [
     cell: ({ row }) => <StatusBadge status={row.original.status} />,
   },
   {
-    id: "priority",
-    header: "Priority",
-    cell: ({ row }) => <PriorityBadge priority={row.original.priority} />,
-  },
-  {
-    id: "project",
-    header: "Project",
-    cell: ({ row }) => <ProjectLink project={row.original.project} />,
-  },
-  {
-    id: "issue",
-    header: "Issue",
-    cell: ({ row: { original: task } }) =>
-      task.issue === null ? (
-        EMPTY
-      ) : (
-        <ExternalLink href={task.issueUrl}>#{task.issue}</ExternalLink>
-      ),
+    id: "next",
+    header: "What next",
+    className: "min-w-48 whitespace-normal",
+    cell: ({ row: { original: task } }) => {
+      const { who, text } = nextStep({ ...task, pr_url: task.prUrl })
+      return (
+        <span className={who === "you" ? undefined : "text-muted-foreground"}>
+          {text}
+        </span>
+      )
+    },
   },
   {
     id: "pr",

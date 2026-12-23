@@ -10,8 +10,14 @@ const MAX_ROWS = 10_000; // a list never counts or skips further than this
 const LIMITS = { maxTimeMS: 10_000 };
 const FIELDS = "project number title status kind priority agent issue issue_url branch pr_url pr_draft tests_verified review ci started_at updated_at";
 
-// "active" and "closed" stand for groups of statuses.
-const GROUPS = { active: true, closed: false };
+// Names that stand for several statuses. needs_you, working and done are also counted on the home page (home-data.ts).
+const GROUPS = {
+  active: { active: true },
+  closed: { active: false },
+  needs_you: { status: { $in: ["review", "blocked", "testing_failed"] } },
+  working: { status: { $in: ["planning", "in_progress", "testing"] } },
+  done: { status: { $in: ["merged", "completed"] } },
+};
 // Each order is exactly an index, also over several projects. One more key would make MongoDB sort in memory.
 export const SORTS = { recent: { active: -1, updated_at: -1 }, newest: { number: -1 }, oldest: { number: 1 } };
 
@@ -70,7 +76,7 @@ export async function listTasks({ projects } = {}, params) {
 
   const allowed = p.project ? projects.filter((id) => String(id) === p.project.toLowerCase()) : projects;
   const filter = { project: { $in: allowed }, ...(p.q && search(p.q)) };
-  if (p.status) Object.assign(filter, Object.hasOwn(GROUPS, p.status) ? { active: GROUPS[p.status] } : { status: p.status });
+  if (p.status) Object.assign(filter, Object.hasOwn(GROUPS, p.status) ? GROUPS[p.status] : { status: p.status });
   for (const name of ["kind", "priority"]) if (p[name]) filter[name] = p[name];
 
   const skip = (p.page - 1) * p.pageSize;

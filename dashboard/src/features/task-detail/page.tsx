@@ -30,7 +30,7 @@ function TaskLoader({ id }: { id: string }) {
   const { data } = task
   return (
     <Page
-      title={data ? `TB-${data.number}: ${data.title}` : "Task"}
+      title={data ? `TB-${data.number} ${data.title}` : "Task"}
       description={data?.project.repository ?? undefined}
     >
       <AsyncView state={task} emptyTitle="No task data">

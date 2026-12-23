@@ -98,7 +98,9 @@ export function checklistSummary(task: TaskDetail) {
   if (!checklist.length) return null
   const shown = formatNumber(checklist.length)
   if (!checklist_done) {
-    const cut = checklist_truncated ? ` Only the first ${shown} items are shown.` : ""
+    const cut = checklist_truncated
+      ? ` Only the first ${shown} items are shown.`
+      : ""
     return `Progress was not recorded for this task.${cut}`
   }
   const done = formatNumber(checklist_done.filter(Boolean).length)
