@@ -139,5 +139,6 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - **Verify nahi hua:** asli agent ka run, aur ye ke agent apne folder se bahar ki files nahi parh sakta
 
 ### Baqi kaam (pending)
-- [ ] Asli GitHub/Discord par test (ijazat aur webhook URL chahiye)
+- [x] Asli test, alag private repo aur asli Discord webhook par: setup, issue, branch, checklist update, checks (2/2 pass), PR. Bot ne Discord par har qadam "done" bataya
+- [ ] Asli test baqi: merge ke baad ki haalat, GitHub webhooks, Discord bot, do agents ka handover, runner
 - [ ] PR #1 (phase-2 → main) merge: sirf user karega
