@@ -8,7 +8,9 @@
     "server": "node server.js",
     "migrate": "node scripts/migrate.js",
     "report": "node scripts/report.js",
-    "discord-bot": "node discord-bot.js"
+    "discord-bot": "node discord-bot.js",
+    "runner": "node runner.js",
+    "approve-run": "node scripts/approve-run.js"
   },
   "keywords": [],
   "type": "module",

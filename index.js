@@ -15,10 +15,11 @@ import * as setup from "./src/tools/setup.js";
 import * as checks from "./src/tools/checks.js";
 import * as cleanup from "./src/tools/cleanup.js";
 import * as reports from "./src/tools/reports.js";
+import * as runs from "./src/tools/runs.js";
 
 const server = new McpServer({ name: "task-bot", version: "2.3.0" });
 
-for (const tool of [start, update, finish, resume, status, setup, checks, cleanup, reports.daily, reports.weekly]) {
+for (const tool of [start, update, finish, resume, status, setup, checks, cleanup, reports.daily, reports.weekly, runs.request, runs.status, runs.stop]) {
   server.registerTool(tool.name, tool.config, async (input) => {
     const meta = {}; // project and task, filled in by the tool
     const began = Date.now();
