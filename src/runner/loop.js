@@ -126,7 +126,7 @@ export function createRunner(deps, options = {}) {
     let agent; // the process, once it is known
     let settled = false;
     let over = false;
-    let beatTimer, guard, limit, backup;
+    let beatTimer, beating, guard, limit, backup;
 
     let giveUp;
     const hung = new Promise((r) => { giveUp = r; });
@@ -165,13 +165,13 @@ export function createRunner(deps, options = {}) {
         if (e.code === "CLAIMED") abort("CLAIM_LOST");
         complain(e);
       }
-      if (!over) beatTimer = setTimeout(beat, o.beatMs);
+      if (!over) beatTimer = setTimeout(() => { beating = beat(); }, o.beatMs);
     };
 
     abortCurrent = abort;
     if (closing) abort("RUNNER_CLOSED");
     armGuard(Date.now());
-    beatTimer = setTimeout(beat, o.beatMs);
+    beatTimer = setTimeout(() => { beating = beat(); }, o.beatMs);
     try {
       let end = { reason: "stopped" };
       if (!(await markSpawned(run._id, id))) abort("STOP_REQUESTED");
@@ -202,6 +202,7 @@ export function createRunner(deps, options = {}) {
       settled = over = true;
       abortCurrent = undefined;
       for (const t of [beatTimer, guard, limit, backup]) clearTimeout(t);
+      await beating; // a late one would say that a closed runner is still here
     }
   }
 
