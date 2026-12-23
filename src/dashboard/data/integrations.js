@@ -3,6 +3,7 @@
 import mongoose from "mongoose";
 import { z } from "zod";
 import { readBotConfig } from "../../discord-bot/config.js";
+import { allWebhooks, WEBHOOK_FORMAT } from "../../discord.js";
 import { setting } from "../../env.js";
 import { BotError } from "../../errors.js";
 import { reportZone } from "../../reports/period.js";
@@ -17,10 +18,10 @@ function mongo() {
   return { id: "mongodb", configured, problem: connection === "connected" ? null : "NOT_CONNECTED", facts: { connection, uses_default: !configured } };
 }
 
-// The format is checked, not whether Discord still accepts the webhook.
+// All webhooks together, also those of single projects. The format is checked, not whether Discord still accepts the webhook.
 function discordWebhook() {
-  const configured = isSet("DISCORD_WEBHOOK_URL");
-  const valid = /^https:\/\/(?:\w+\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+\/?(?:\?\S*)?$/i.test(setting("DISCORD_WEBHOOK_URL").trim());
+  const urls = allWebhooks(), configured = urls.length > 0;
+  const valid = urls.every((url) => WEBHOOK_FORMAT.test(url));
   return { id: "discord_webhook", configured, problem: configured && !valid ? "FORMAT_INVALID" : null, facts: { format_valid: configured ? valid : null } };
 }
 

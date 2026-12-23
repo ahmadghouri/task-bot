@@ -42,6 +42,10 @@ Phir browser mein `http://127.0.0.1:4781`. Band karne ke liye `Ctrl+C`.
 - Password bhool gaye: wahi command baghair `--role`. Us user ke sab purane login khatam ho jate hain.
 - User band karna ya role badalna: **Users** page. Agli hi request par asar hota hai. Aakhri owner ko na band kar sakte hain na us ka role badal sakte hain.
 
+## Discord channels
+
+**Integrations** page par owner har project ka Discord webhook add, change ya remove kar sakta hai. URL `.env` mein save hoti hai aur dobara nahi dikhti. Project ka apna webhook na ho to **Common channel** use hota hai. Chalte tasks ke ticket purane channel mein rehte hain, is liye pehle unhein khatam karein.
+
 ## Settings (`.env`)
 
 | Naam | Kya |

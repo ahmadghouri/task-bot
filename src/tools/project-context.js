@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { setting } from "../env.js";
+import { ownWebhook, webhookName, webhookOf } from "../discord.js";
 import { BotError } from "../errors.js";
 import { Task } from "../models/index.js";
 import { qualityConfig } from "../quality/config.js";
@@ -45,7 +45,7 @@ export async function handler({ project_dir }, meta) {
   const { stack } = detect(repo.root);
   const checks = redact(quality.value?.checks || {});
   const files = INSTRUCTIONS.filter((f) => fs.existsSync(path.join(repo.root, f)));
-  const discord = Boolean(setting("DISCORD_WEBHOOK_URL"));
+  const discord = Boolean(webhookOf(project.name));
   const problems = [base.problem, quality.problem].filter(Boolean).map((p) => redact(p));
   const list = tasks.map((t) => ({ task: t.number, title: clean(t.title, 200), status: t.status, agent: t.agent, issue: t.issue ?? null, branch: t.branch ?? null, pr_url: t.pr_url ?? null }));
   const data = {
@@ -62,7 +62,7 @@ export async function handler({ project_dir }, meta) {
       `- Checks: ${Object.entries(checks).map(([c, command]) => `${c}: \`${command}\``).join(", ") || `koi set nahi (${CONFIG_FILE}, user badalta hai)`}`,
       ...(checks.test ? [] : ["- Note: checks.test set nahi, is liye PR sirf draft banega"]),
       `- Instruction files (parho): ${files.join(", ") || "koi nahi"}`,
-      `- Discord: ${discord ? "set hai" : "set nahi"}`,
+      `- Discord: ${discord ? (ownWebhook(project.name) ? "apna channel" : "aam channel") : "set nahi"} (is project ka apna channel: .env mein ${webhookName(project.name)})`,
       ...problems.map((p) => `- ⚠️ ${p}`),
       `\nChalte tasks (${total}):`,
       ...(list.length ? list.map((t) => `- TB-${t.task} #${t.issue ?? "-"} [${t.status}] ${t.title} (${t.branch ?? "branch nahi bani"}, ${t.agent})`) : ["- koi nahi"]),

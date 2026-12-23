@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { connectDb, isDuplicateKey } from "../db/connection.js";
-import { setting } from "../env.js";
+import { webhookOf } from "../discord.js";
 import { BotError } from "../errors.js";
 import { git } from "../exec.js";
 import { Project } from "../models/index.js";
@@ -25,7 +25,8 @@ export async function loadProject(repo) {
   const raw = projectConfig(repo);
   const test = raw.checks?.test || raw.test_command;
   const cfg = { ...raw, test_command: typeof test === "string" ? test : undefined };
-  const set = { name: key.split("/").pop() || key, "discord.enabled": Boolean(setting("DISCORD_WEBHOOK_URL")) };
+  const name = key.split("/").pop() || key;
+  const set = { name, "discord.enabled": Boolean(webhookOf(name)) };
   const unset = {};
   for (const f of ["base_branch", "test_command", "protected_branches"]) cfg[f] ? (set[f] = redact(cfg[f])) : (unset[f] = 1);
   const upsert = () => Project.findOneAndUpdate(

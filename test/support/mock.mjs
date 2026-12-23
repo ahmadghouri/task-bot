@@ -74,7 +74,7 @@ globalThis.fetch = async (url, o) => {
   }
   if (d.discord.text && b.thread_name) return Response.json({ code: 220003 }, { status: 400 });
   if (!d.discord.text && !b.thread_name && !thread) return Response.json({ code: 220001 }, { status: 400 });
-  d.discord.sent.push({ ...b, thread });
+  d.discord.sent.push({ ...b, thread, hook: new URL(url).pathname });
   write(d);
   return Response.json({ id: "M" + d.discord.sent.length, channel_id: thread || "T" + d.discord.sent.length });
 };

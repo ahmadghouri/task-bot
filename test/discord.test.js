@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { NotificationJob } from "../src/models/index.js";
+import { webhookName } from "../src/discord.js";
+import { NotificationJob, Project } from "../src/models/index.js";
 import { makeRepo } from "./support/harness.mjs";
 
 describe("discord", { concurrency: 2 }, () => {
@@ -67,6 +68,21 @@ test("no webhook: GitHub part still works, nothing piles up", async (t) => {
   const x = makeRepo(t, { env: { DISCORD_WEBHOOK_URL: "" } }), s = await x.server();
   assert.match((await s.start()).text, /Discord skip/);
   assert.equal(await x.queued(), 0);
+});
+test("a project with its own webhook posts there, the others in the common channel", async (t) => {
+  assert.equal(webhookName("my-shop.app"), "DISCORD_WEBHOOK_URL_MY_SHOP_APP");
+  const x = makeRepo(t), common = await x.server();
+  await common.call("get_project_context");
+  const { name } = await Project.findById((await common.start(), (await x.tasks())[0].project)).lean();
+  assert.equal(x.db().discord.sent[0].hook, "/hook");
+  const y = makeRepo(t), s = await y.server({ DISCORD_WEBHOOK_URL: "", [webhookName(name)]: "http://discord.invalid/own" });
+  assert.match((await s.start()).text, /Discord: done/, "no common channel is needed");
+  await s.call("update_task", { note: "n" });
+  assert.deepEqual(y.db().discord.sent.map((m) => m.hook), ["/own", "/own"]);
+  assert.match((await s.call("get_project_context")).text, /Discord: apna channel/);
+  const other = makeRepo(t), z = await other.server({ DISCORD_WEBHOOK_URL_SOMETHING_ELSE: "http://discord.invalid/else" });
+  await z.start();
+  assert.equal(other.db().discord.sent[0].hook, "/hook");
 });
 test("secrets in notes are hidden on GitHub and Discord", async (t) => {
   const x = makeRepo(t), s = await x.server();

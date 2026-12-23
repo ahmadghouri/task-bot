@@ -1,8 +1,7 @@
 import { taskCard } from "../cards/task-card.js";
 import { inTransaction } from "../db/connection.js";
 import { withLease } from "../db/lease.js";
-import { editCard, send } from "../discord.js";
-import { setting } from "../env.js";
+import { editCard, send, webhookOf } from "../discord.js";
 import { NotificationJob, Project, Task } from "../models/index.js";
 import { redact } from "../redact.js";
 import { CARD_SEQ, countPending, nextFor, tasksWithDueJobs } from "../repositories/notifications.js";
@@ -26,22 +25,25 @@ export async function queueCard(session, task) {
 // Messages of one task go out one by one and in order, so they stay in one ticket.
 // force: a tool call tries at once; the worker respects the backoff.
 export async function deliver(taskId, { force = false, wait = 0 } = {}) {
-  if (!setting("DISCORD_WEBHOOK_URL")) return "DISCORD_WEBHOOK_URL set nahi (.env), Discord skip";
   try {
-    return await withLease(Task, taskId, "deliver", { ttl: 60_000, wait }, () => drain(taskId, force));
+    const { project } = await findById(taskId);
+    const { name } = await Project.findById(project).select("name").lean();
+    const hook = webhookOf(name);
+    if (!hook) return "DISCORD_WEBHOOK_URL set nahi (.env), Discord skip";
+    return await withLease(Task, taskId, "deliver", { ttl: 60_000, wait }, () => drain(taskId, force, hook));
   } catch (e) {
     return `queue mein hai (${e.message})`;
   }
 }
 
-async function drain(taskId, force) {
+async function drain(taskId, force, hook) {
   let rejected = "";
   for (;;) {
     const job = await nextFor(taskId);
     if (!job) return rejected || "done";
     if (!force && job.next_attempt_at > new Date()) return "queue mein hai";
     const task = await findById(taskId);
-    const r = job.kind === "card" ? await updateCard(task) : await send(task, await payloadOf(job, task));
+    const r = job.kind === "card" ? await updateCard(hook, task) : await send(hook, task, await payloadOf(job, task));
     if (r.retryLater) {
       await NotificationJob.updateOne({ _id: job._id }, { $inc: { attempts: 1 }, $set: { last_error: r.note, next_attempt_at: new Date(Date.now() + retryDelay(job.attempts)) } });
       const left = await countPending({ task: taskId });
@@ -60,7 +62,7 @@ async function cardOf(task) {
 // The first message carries no card of its own: it is built when it is sent, so a delay never shows an old state.
 const payloadOf = async ({ payload }, task) => (payload.card ? { ...payload, embed: await cardOf(task) } : payload);
 
-const updateCard = async (task) => (task.discord?.message_id ? editCard(task, await cardOf(task)) : {});
+const updateCard = async (hook, task) => (task.discord?.message_id ? editCard(hook, task, await cardOf(task)) : {});
 
 const outcome = (r) => (r.note ? { status: "failed", last_error: r.note } : { status: "sent", sent_at: new Date() });
 

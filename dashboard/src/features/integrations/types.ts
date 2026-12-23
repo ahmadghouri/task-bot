@@ -54,3 +54,17 @@ export type Integration =
 export interface IntegrationsResponse {
   items: Integration[]
 }
+
+// Response of GET /api/discord-channels (src/dashboard/data/discord-channels.js).
+export interface DiscordChannel {
+  id: string
+  name: string
+  /** Name of the line in .env. */
+  setting: string
+  channel: "own" | "common" | "none"
+}
+
+export interface DiscordChannelsResponse {
+  common: boolean
+  items: DiscordChannel[]
+}

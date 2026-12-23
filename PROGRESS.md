@@ -138,6 +138,15 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - **Is PC par runner abhi nahi chalega:** Claude Code 2.1.121 hai, 2.1.314 ya naya chahiye
 - **Verify nahi hua:** asli agent ka run, aur ye ke agent apne folder se bahar ki files nahi parh sakta
 
+### v2.8 — Har project ka apna Discord channel
+- Dashboard → Integrations → Discord channels: owner har project ka webhook add, change ya remove kar sakta hai. Restart nahi chahiye
+- Jis project ka apna webhook na ho us ke tickets aam channel mein jate hain
+- URL save hone se pehle Discord se check hoti hai, sirf `.env` mein rehti hai aur dobara nazar nahi aati. Audit log mein sirf ye ke kis ne badla
+- `setup_project` aur `get_project_context` batate hain ke project kis channel mein jata hai
+- Tests: 493 mein se 492 pass. 1 fail webhook server ka purana test tha (connection toot gaya); us ki file dobara 3 dafa chalayi, har dafa 26/26 pass
+- Browser mein farzi data aur nakli Discord ke saath add, ghalat URL, change aur remove dekhe
+- **Verify nahi hua:** asli Discord URL ke saath ye page
+
 ### Baqi kaam (pending)
 - [x] Asli test, alag private repo aur asli Discord webhook par: setup, issue, branch, checklist update, checks (2/2 pass), PR. Bot ne Discord par har qadam "done" bataya
 - [ ] Asli test baqi: merge ke baad ki haalat, GitHub webhooks, Discord bot, do agents ka handover, runner

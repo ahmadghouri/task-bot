@@ -4,6 +4,7 @@ import { AsyncView, Page } from "@/components/page"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useApi } from "@/hooks/use-api"
 
+import { DiscordChannels } from "./discord-channels"
 import { IntegrationCard } from "./integration-card"
 import type { IntegrationsResponse } from "./types"
 
@@ -13,7 +14,7 @@ export function IntegrationsPage() {
   return (
     <Page
       title="Integrations"
-      description="Setup status of each connection. This page is read-only."
+      description="Setup status of each connection, and the Discord channel of each project."
     >
       <AsyncView
         state={integrations}
@@ -27,11 +28,12 @@ export function IntegrationsPage() {
               <Info aria-hidden="true" />
               <AlertTitle>Configured does not mean tested</AlertTitle>
               <AlertDescription>
-                It means the required settings are filled in. No test message or
-                request is sent. Settings are changed in the .env file in the
-                Task Bot folder, and their values are never shown here.
+                It means the required settings are filled in. Discord webhooks
+                can be changed below; the other settings are changed in the .env
+                file in the Task Bot folder. Values are never shown here.
               </AlertDescription>
             </Alert>
+            <DiscordChannels onChanged={integrations.reload} />
             <div className="grid gap-4 lg:grid-cols-2">
               {data.items.map((item) => (
                 <IntegrationCard key={item.id} integration={item} />

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { ownWebhook, webhookName, webhookOf } from "../discord.js";
 import { BOT_DIR } from "../env.js";
 import { BotError } from "../errors.js";
 import { git } from "../exec.js";
@@ -127,6 +128,8 @@ export async function handler({ project_dir, test_command }, meta) {
 
   const branches = [...new Set(["main", "master", cfg.base_branch, ...(cfg.protected_branches || [])])];
   done.push(await installPrePush(repo, branches));
-  await loadProject(repo); // refresh the stored copy of the config
+  const { name } = await loadProject(repo); // refresh the stored copy of the config
+  const own = webhookName(name);
+  done.push(ownWebhook(name) ? `Discord: is project ka apna channel (${own})` : `Discord: ${webhookOf(name) ? "aam channel" : "set nahi"}. Apna channel chahiye to user bot ki .env mein ${own} likhe`);
   return "✅ Project setup:\n- " + done.join("\n- ") + "\n\nClaude Code restart karein taake hook load ho.";
 }

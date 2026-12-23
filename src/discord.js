@@ -1,5 +1,6 @@
 // Talks to the Discord webhook. Queueing and retries live in services/notifications.js.
-import { setting } from "./env.js";
+import { setting, settingNames } from "./env.js";
+import { BotError } from "./errors.js";
 import { sleep } from "./util.js";
 
 const FORUM_NEEDS_THREAD = 220001;
@@ -7,8 +8,29 @@ const NOT_A_FORUM = 220003;
 const UNKNOWN_CHANNEL = 10003;
 const UNKNOWN_MESSAGE = 10008;
 
-const webhook = (path, query) => {
-  const url = new URL(setting("DISCORD_WEBHOOK_URL"));
+// A project can have its own channel: DISCORD_WEBHOOK_URL_MY_SHOP for the repo "my-shop". Others use DISCORD_WEBHOOK_URL.
+export const webhookName = (project) => `DISCORD_WEBHOOK_URL_${project.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "")}`;
+export const ownWebhook = (project) => setting(webhookName(project)).trim();
+export const webhookOf = (project) => ownWebhook(project) || setting("DISCORD_WEBHOOK_URL").trim();
+export const allWebhooks = () => settingNames().filter((n) => /^DISCORD_WEBHOOK_URL(_\w+)?$/.test(n)).map((n) => setting(n).trim()).filter(Boolean);
+
+export const WEBHOOK_FORMAT = /^https:\/\/(?:\w+\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+\/?(?:\?\S*)?$/i;
+
+// Asks Discord about a webhook without posting anything. -> its name
+export async function checkWebhook(url) {
+  let res;
+  try {
+    res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(10_000) });
+  } catch {
+    // reported below
+  }
+  if ([401, 403, 404].includes(res?.status)) throw new BotError("WEBHOOK_REJECTED", "Discord is webhook ko nahi pehchanta. URL dobara copy karein.");
+  if (!res?.ok) throw new BotError("DISCORD_UNREACHABLE", "Discord se jawab nahi mila. Thori dair baad dobara try karein.");
+  return String((await res.json().catch(() => ({}))).name ?? "webhook");
+}
+
+const webhook = (hook, path, query) => {
+  const url = new URL(hook);
   url.pathname = url.pathname.replace(/\/+$/, "") + path;
   for (const [k, v] of Object.entries(query)) if (v) url.searchParams.set(k, v);
   return url;
@@ -40,10 +62,10 @@ async function request(method, url, body) {
 const unreachable = { retryLater: true, note: "Discord tak pohanch nahi hui" };
 
 // -> { discord } sent | { note } rejected for good | { retryLater, note }
-export async function send(task, { content, embed, threadName }) {
+export async function send(hook, task, { content, embed, threadName }) {
   const threadId = task.discord?.thread_id;
   let plain = task.discord?.mode === "plain";
-  const post = () => request("POST", webhook("", { wait: "true", thread_id: threadId }), {
+  const post = () => request("POST", webhook(hook, "", { wait: "true", thread_id: threadId }), {
     username: "DevFlow Bot",
     ...(content && { content: content.slice(0, 1900) }),
     ...(embed && { embeds: [embed] }),
@@ -65,8 +87,8 @@ export async function send(task, { content, embed, threadName }) {
 }
 
 // Changes the task's first message. -> {} done | { gone } deleted by someone | { note } | { retryLater, note }
-export async function editCard({ discord }, embed) {
-  const r = await request("PATCH", webhook(`/messages/${discord.message_id}`, { thread_id: discord.thread_id }), { embeds: [embed] });
+export async function editCard(hook, { discord }, embed) {
+  const r = await request("PATCH", webhook(hook, `/messages/${discord.message_id}`, { thread_id: discord.thread_id }), { embeds: [embed] });
   if (!r) return unreachable;
   if (r.ok) return {};
   if ([UNKNOWN_MESSAGE, UNKNOWN_CHANNEL].includes(r.json.code)) return { gone: true };

@@ -94,6 +94,19 @@ Ek task par ek waqt mein ek agent: `start_task`, `resume_task` aur `claim_task` 
 | `npm run dashboard` | Browser mein dashboard: projects, tasks, board, PRs, checks, analytics, errors, reports, users, audit log. Pehle `npm run dashboard:build` aur `npm run dashboard:user -- email --role owner` | [docs/DASHBOARD.md](docs/DASHBOARD.md) |
 | `npm run runner` | Local runner: aap ki manzoori se Claude Code ek task par kaam kare. **Default band**, sirf files badalta hai. Agent ka apne folder tak mehdood hona abhi sabit nahi | [docs/RUNNER.md](docs/RUNNER.md) |
 
+## Kai projects, kai Discord channels
+
+1. Har project ke folder mein ek dafa "setup_project chalao". Bot har project ke tasks alag rakhta hai.
+2. Har channel ka apna webhook banayein. Phir dashboard → **Integrations** → **Discord channels** mein project ke saamne **Add webhook** dabayein aur URL paste karein. Bot Discord se pooch kar save karta hai, restart nahi chahiye.
+3. Dashboard ke baghair: bot ki `.env` mein khud likhein. Naam ka aakhri hissa GitHub repo ka naam hai, bare huroof mein, `-` aur `.` ki jagah `_`. `setup_project` sahi naam bata deta hai:
+   ```
+   DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/...
+   DISCORD_WEBHOOK_URL_MY_SHOP=https://discord.com/api/webhooks/...
+   DISCORD_WEBHOOK_URL_ADMIN_PANEL=https://discord.com/api/webhooks/...
+   ```
+
+`DISCORD_WEBHOOK_URL` aam channel hai: jis project ki apni line na ho wo wahan jata hai. URL wali line mein aage kuch aur (comment bhi) na likhein. Do projects ek hi URL bhi use kar sakte hain. Channel badalna ho to pehle us project ke chalte tasks khatam karein: un ke ticket purane channel mein hain. Ek hi naam ke do repo (alag owners) ek hi line use karte hain.
+
 Discord ka pehla card hamesha task ki taaza halat dikhata hai. Baqi updates usi ticket ke andar aate hain.
 
 ## Zaruri baatein

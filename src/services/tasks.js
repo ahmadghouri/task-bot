@@ -1,7 +1,7 @@
 import { CARD_FIELDS } from "../cards/task-card.js";
 import { inTransaction, isDuplicateKey } from "../db/connection.js";
 import { canMove, isActive } from "../domain/status.js";
-import { setting } from "../env.js";
+import { webhookOf } from "../discord.js";
 import { BotError } from "../errors.js";
 import { NotificationJob, Project, Task, TaskEvent } from "../models/index.js";
 import { redact } from "../redact.js";
@@ -14,7 +14,9 @@ const duplicate = () => new BotError("DUPLICATE_TASK", "Isi title, issue ya bran
 async function saveChange(session, task, { type, from, to, note, notify, card }) {
   const ids = { project: task.project, task: task._id, seq: task.version };
   await TaskEvent.create([{ ...ids, type, from, to, note: note && redact(note).slice(0, 5000) }], { session });
-  if (!setting("DISCORD_WEBHOOK_URL")) return;
+  if (!notify && !card) return;
+  const project = await Project.findById(task.project).select("name").session(session).lean();
+  if (!webhookOf(project.name)) return;
   if (notify) await NotificationJob.create([{ ...ids, payload: redact(notify) }], { session });
   if (card && task.discord?.message_id) await queueCard(session, task);
 }

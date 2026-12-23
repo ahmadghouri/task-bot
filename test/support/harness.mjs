@@ -16,6 +16,7 @@ export const git = (dir, ...a) => execFileSync("git", ["-C", dir, ...a], { stdio
 if (!process.env.TEST_MONGO) throw new Error("Tests ko npm test se chalao");
 process.env.MONGO_URI = `${process.env.TEST_MONGO}/tb_${process.pid}?replicaSet=test`;
 process.env.TASKBOT_WORKER_SECONDS = "0";
+process.env.TASKBOT_ENV_FILE = path.join(os.tmpdir(), `taskbot-no-env-${process.pid}`, ".env"); // the real .env stays out of tests
 process.env.DISCORD_WEBHOOK_URL = "http://discord.invalid/hook";
 export const db = connectDb;
 after(closeDb);
