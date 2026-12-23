@@ -112,8 +112,16 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - Tests: 240, nakli GitHub/Discord par. Aakhri full run mein 238 mein se 237 pass: ek test ki apni ghalti thi (nakli message ids takra rahi thin), theek kar ke us ki file dobara 2 dafa chalayi, 26/26 pass
 - **Verify nahi hua:** asli GitHub webhook, asli Discord card edit, asli Discord bot login
 
+### v2.5 — Phase 5: agent memory aur handover
+- 7 naye tools: `get_project_context`, `find_existing_task`, `get_task_context`, `save_task_memory`, `create_subtask`, `report_blocker`, `report_tests`
+- Doosra agent (Claude, Codex, Cursor) task wahin se utha sakta hai: requirements, faisle, plan, blocker, agla kadam
+- Memory mein secrets chhupa diye jate hain; purani memory badalti nahi, sirf nayi judti hai
+- Subtasks aur dependencies (`parent`, `depends_on`)
+- Agent ka bataya hua test result alag likha jata hai aur kabhi "pass" nahi gina jata; ginti sirf bot ke chalaye checks ki
+- Tests: 262/262 pass, nakli GitHub/Discord par
+- **Verify nahi hua:** asli Claude se Codex/Cursor ko handover
+
 ### Baqi kaam (pending)
 - [ ] Asli GitHub/Discord par test (ijazat aur webhook URL chahiye)
-- [ ] Phase 5: agent memory, handover
 - [ ] Phase 6: dashboard
 - [ ] Phase 7: multi-agent

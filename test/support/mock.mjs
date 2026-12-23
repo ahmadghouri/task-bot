@@ -22,7 +22,7 @@ async function fakeGh(a, { cwd } = {}) {
   switch (cmd) {
     case "repo view": return a.includes("name") ? "demo" : d.base;
     case "label create": return "";
-    case "issue list": return JSON.stringify(d.issues.filter((i) => i.state === "OPEN"));
+    case "issue list": return JSON.stringify(d.issues.filter((i) => i.state === "OPEN" || opt("--state") === "all"));
     case "issue create": {
       const number = d.issues.length + 1;
       const url = `https://github.com/x/demo/issues/${number}`;

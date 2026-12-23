@@ -16,6 +16,9 @@ Is project mein har kaam Task Bot ke zariye hota hai. `task-bot` MCP server ke t
 8. Same kaam dobara `start_task` mat karo — bot duplicate rok dega aur `resume_task` ka kahega.
 9. Doosra agent bhi isi project par kaam kar raha ho to `start_task` ko `worktree: true` do, aur phir saara kaam us folder mein karo.
 10. `cleanup_task` ko `confirm: true` sirf tab do jab user ne saaf kaha ho.
+11. Naye kaam se pehle `get_project_context`, aur shak ho to `find_existing_task`. Doosre agent ka kaam aage barhana ho to `resume_task`, phir `get_task_context`. Purane notes par andha yaqeen nahi: "Record check" ki warnings dekho.
+12. Aham faisla, plan, bug, asal wajah ya fix ho to `save_task_memory`. Kaam chhorne se pehle `pending` aur `next_step` zaroor likho. Code, passwords ya customer data kabhi nahi.
+13. Rukawat par `report_blocker`. Bara alag hissa ho to `create_subtask`. Bot ke bahar chalaye tests `report_tests` se (ye verified nahi ginte).
 
 ## Commits
 

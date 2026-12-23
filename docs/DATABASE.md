@@ -15,11 +15,11 @@ Har repo ki `.git/taskbot-state.json` mein tasks aur Discord queue, lock files k
 | `task_events` | Status history, progress | task + seq | Har task change |
 | `notification_jobs` | Discord queue. Har task ka ek `card` job (seq 0) bhi | task + seq | Har task change, worker |
 | `operations` | Issue/PR banane ka record | `key` | start, finish |
-| `test_runs` | Check, command, exit code, waqt, commit, pass/fail ginti | | finish, run_task_checks |
+| `test_runs` | Check, command, exit code, waqt, commit, pass/fail ginti, `source` | | finish, run_task_checks, report_tests |
 | `agent_sessions` | Kaunsa agent, aakhri baar kab | | Har tool |
 | `audit_logs` | Har tool call ka nateeja | | Har tool |
 | `webhook_events` | GitHub event ki ID, branch, commit, waqt. Poora payload nahi. 30 din baad khud delete | `delivery_id` | Webhook server |
-| `task_memory` | | | Phase 5 |
+| `task_memory` | Agents ke notes: kind, text, kis ne, kis commit par | task + seq | start, save_task_memory, report_blocker |
 | `users` | | `email` | Phase 6 |
 
 ## Status
@@ -31,6 +31,25 @@ backlog → planning → in_progress → testing → review → merged → compl
 ```
 
 `blocked` aur `cancelled` chalte tasks se. Draft PR wala task `in_progress` rehta hai. Poori list: `src/domain/status.js`.
+
+## Agent memory
+
+- **Sirf add hoti hai.** Entry kabhi badalti ya mit-ti nahi. Nayi entry `supersedes` (us ki jagah) ya `resolves` (masla khatam) se purani ko band karti hai. `next_step` ek waqt mein ek hi hota hai, naya likhne par purana khud band.
+- **Kinds:** requirement, decision, architecture, plan, bug, root_cause, fix, pending, blocker, next_step.
+- Har entry mein agent, MCP client, session aur task ki branch ka commit. Badli hui files git se aur test results `test_runs` se nikalte hain, memory mein dobara nahi.
+- **Hadein:** ek entry 2000 characters (requirements 5000), ek call mein 10, ek task par 200 entries (band karne wali 300 tak). `get_task_context` ka text 20,000 characters tak.
+- **Safai:** secrets, email, phone, card/CNIC number, 5 line se bara code aur 200 se lamba be-space data hata diya jata hai. Ye patterns se hota hai: aam jumle mein likha password, naam, pata, customer ki baat ya chhota code **nahi** pakra jata.
+- **Handover:** `tasks.client` mein kaam karne wala MCP client. `resume_task` doosre client se chale to `task_events` mein `handover` aur `tasks.agent` naya. Baqi tools se handover nahi hota. GitHub issue mein likha "Assigned agent" nahi badalta.
+
+`test_runs.source`: `project` = project ka apna check, `agent` = agent ki di hui command jo bot ne chalayi, `reported` = agent ne sirf bataya. `reported` ka gate, `tests_verified` aur reports se koi talluq nahi; `test_runs` parhne wala har naya code isay alag rakhe. Ek task par zyada se zyada 200.
+
+## Subtasks aur dependencies
+
+- Subtask poora task hai: apna issue, branch, ticket, PR. Wajah: checks, PR, cleanup aur reports ek task = ek branch = ek PR par chalte hain. Chhote steps parent ki checklist mein.
+- `start_task` wala hi code, lease aur duplicate check. Parent `tasks.parent` mein, dependencies `tasks.depends_on` mein.
+- Branch base se banti hai, parent ki branch se nahi: parent ka un-merged kaam us mein nahi hota.
+- Chakkar (parent apne subtask ka intezar karta hai, is liye subtask us par depend nahi kar sakta) issue banne se pehle ruk jata hai. 5 darjon tak.
+- Adhoori dependency par sirf warning (create_subtask, resume_task, get_task_context). `finish_task` nahi rokta.
 
 ## Kaise mehfooz hai
 

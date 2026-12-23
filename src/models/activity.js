@@ -5,7 +5,7 @@ import { APPEND_ONLY, define, lease, Mixed, ObjectId, project, task } from "./sh
 export const TaskEvent = define("TaskEvent", "task_events", {
   project, task,
   seq: { type: Number, required: true },
-  type: { type: String, enum: ["created", "status", "progress", "linked", "imported", "cleanup", "github"], required: true },
+  type: { type: String, enum: ["created", "status", "progress", "linked", "imported", "cleanup", "handover", "github"], required: true },
   from: { type: String, enum: STATUSES },
   to: { type: String, enum: STATUSES },
   note: { type: String, maxlength: 5000 },
@@ -39,15 +39,19 @@ export const TestRun = define("TestRun", "test_runs", {
   project, task,
   check: { type: String, enum: CHECKS }, // unset on runs from before Phase 3
   command: { type: String, required: true },
-  source: { type: String, enum: ["project", "agent"], required: true },
+  // project = the project's own check, agent = the bot ran a command an agent gave,
+  // reported = an agent says so, the bot ran nothing. Never count "reported" as a result.
+  source: { type: String, enum: ["project", "agent", "reported"], required: true },
   commit: String,
   passed: { type: Boolean, required: true },
   exception: String, // reason the user gave for allowing this failure
   exit_code: Number,
   timed_out: { type: Boolean, default: false },
-  duration_ms: { type: Number, required: true, min: 0 },
+  duration_ms: { type: Number, required() { return this.source !== "reported"; }, min: 0 },
   tests_passed: Number, // only when the reporter is recognised
   tests_failed: Number,
+  note: { type: String, maxlength: 500 }, // these four only on "reported"
+  agent: String, client: String, session: String,
 }, [[{ task: 1, created_at: -1 }], [{ project: 1, created_at: -1 }]], APPEND_ONLY);
 
 export const AuditLog = define("AuditLog", "audit_logs", {

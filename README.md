@@ -14,7 +14,24 @@ AI agent (Claude Code / Codex / Cursor) ko task do → bot GitHub issue + branch
 | `task_status` | Sab tasks ki list + durations; merged PRs ka Discord status sync |
 | `setup_project` | Naye project mein pura workflow install (templates + hooks + pre-push block + test command) |
 | `cleanup_task` | Merged task ka worktree aur local branch hatata hai. Pehle sirf dikhata hai; `confirm: true` par hatata hai. Remote branch nahi chherta |
+| `get_project_context` | Repo, base branch, stack, checks, instruction files, chalte tasks. Kuch badalta nahi |
+| `find_existing_task` | Bot ke tasks aur GitHub issues mein text, issue number ya branch se dhoondo |
+| `get_task_context` | Poora handover: requirements, faislay, plan, bugs, rukawatein, agla qadam, badli files, checks, PR. Record ko asal repo se milata hai |
+| `save_task_memory` | Faislay, plan, bugs, fixes, baqi kaam, agla qadam likho; purani entry supersede/resolve karo |
+| `create_subtask` | Task ka alag hissa: apna issue, branch, folder aur PR. `depends_on` se dependencies |
+| `report_blocker` | Task blocked + issue comment + Discord + memory entry |
+| `report_tests` | Bot ke bahar chale tests ki report. Verified **nahi**: gate pass nahi karti, reports mein nahi ginti |
 | `get_daily_report`, `get_weekly_report` | Client ko bhejne layak English report: mukammal, chalta aur ruka hua kaam, PRs, tests, waqt |
+
+Upar ke naye tools (`get_project_context` se `report_tests` tak) ka jawab text ke saath `structuredContent` (JSON) mein bhi aata hai.
+
+## Ek agent se doosre ko (handover)
+
+1. Pehla agent kaam ke dauran `save_task_memory` chalata hai. Asal requirements `start_task` khud save karta hai.
+2. Doosra agent (Claude Code, Codex, Cursor) `resume_task` chalata hai: task us ke naam ho jata hai, handover history mein likha jata hai, aur bot batata hai ke record ke baad kya badla (naye commits, rebase, uncommitted changes, band issue, purana record).
+3. `get_task_context` sirf dikhata hai, task kisi ke naam nahi karta.
+
+**Memory mein kya nahi jata:** passwords/tokens, email, phone, card number aur code blocks nikal diye jate hain, lekin sirf jaane pehchane andaz mein. Aam jumle mein likha password, kisi ka naam ya pata, ya chhota code bot nahi pehchan sakta: agent khud na likhe.
 
 ## Hifazat (guards)
 

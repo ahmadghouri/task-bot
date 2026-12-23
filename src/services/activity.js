@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import os from "node:os";
 import { AgentSession, AuditLog } from "../models/index.js";
 
-const session = randomUUID();
+export const session = randomUUID();
 let seen = false;
 
 // Bookkeeping must never fail the tool call it describes.
