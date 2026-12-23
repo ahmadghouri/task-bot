@@ -9,9 +9,15 @@ import { bucketsOf, dateParam, parseParams, publicRange, QUERY_MS, rangeOf, scop
 export const MAX_ROWS = 20_000; // tasks or status changes read for one chart
 export const MAX_RUNS = 100_000; // check runs counted for one chart
 
-const params = z.strictObject({ interval: z.enum(["daily", "weekly"]).default("daily"), from: dateParam.optional(), to: dateParam.optional() });
+const params = z.strictObject({
+  project: z.string().regex(/^[a-f\d]{24}$/i, "must be a project id").optional(),
+  interval: z.enum(["daily", "weekly"]).default("daily"), from: dateParam.optional(), to: dateParam.optional(),
+});
 export const analyticsSeriesParams = params;
 export const taskBreakdownParams = params;
+
+// Narrows the allowed projects, never widens them: a project the caller may not see gives nothing, like an unknown one.
+const narrow = (allowed, wanted) => (wanted ? { $in: allowed.$in.filter((id) => String(id) === wanted.toLowerCase()) } : allowed);
 
 const within = ({ start, end }) => ({ $gte: start, $lt: end });
 const average = (sum, n) => (n ? Math.round(sum / n) : null);
@@ -72,9 +78,11 @@ const present = (p) => ({
 const label = (b) => ({ date: b.from, to: b.to, partial: b.partial });
 
 export async function getAnalyticsSeries(caller, input) {
-  const project = scopeOf(caller);
+  const allowed = scopeOf(caller);
   const now = new Date();
-  const range = rangeOf(parseParams(analyticsSeriesParams, input), now);
+  const params = parseParams(analyticsSeriesParams, input);
+  const project = narrow(allowed, params.project);
+  const range = rangeOf(params, now);
   const buckets = bucketsOf(range, now).map((b) => ({ ...b, ...emptyPoint() }));
   const at = finder(buckets);
   const [started, closed, runs] = await Promise.all([tasksSince(project, "started_at", range), closings(project, range), checkRuns(project, range, buckets)]);
@@ -97,9 +105,11 @@ export async function getAnalyticsSeries(caller, input) {
 
 // Tasks created in the range, by type and by the status they have now.
 export async function getTaskBreakdown(caller, input) {
-  const project = scopeOf(caller);
+  const allowed = scopeOf(caller);
   const now = new Date();
-  const range = rangeOf(parseParams(taskBreakdownParams, input), now);
+  const params = parseParams(taskBreakdownParams, input);
+  const project = narrow(allowed, params.project);
+  const range = rangeOf(params, now);
   const tasks = await tasksSince(project, "created_at", range);
   // A type or status added by a newer version still gets its own series.
   const names = (known, field) => [...new Set([...known, ...tasks.map((t) => t[field] ?? "unknown")])];

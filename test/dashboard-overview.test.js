@@ -97,6 +97,23 @@ test("another project stays hidden, an empty scope sees nothing, a missing scope
     for (const scope of [undefined, {}, { projects: null }, { projects: [String(mine._id)] }, { projects: [undefined] }]) await assert.rejects(fn(scope), { code: "SCOPE_REQUIRED" });
 });
 
+test("the project filter only narrows what the caller may see", async () => {
+  const [a, b, hidden] = [await newProject("a"), await newProject("b"), await newProject("hidden")];
+  for (const p of [a, b, hidden]) await addTask(p, `Task ${p.name}`, [[ago(1), { to: "blocked" }]]);
+  const read = async (project) => {
+    const { generated_at, ...o } = await getOverview(see(a, b), { project });
+    return { o, activity: await listActivity(see(a, b), { project }) };
+  };
+  const both = await read(undefined);
+  assert.deepEqual([both.o.projects, both.o.tasks.total, both.activity.total], [2, 2, 2]);
+  const one = await read(String(a._id).toUpperCase());
+  assert.deepEqual([one.o.projects, one.o.tasks.total, titles(one.o.attention.blocked), one.activity.items.map((e) => e.task.title)], [1, 1, ["Task a"], ["Task a"]]);
+  const other = await read(String(hidden._id));
+  assert.deepEqual([other.o.projects, other.o.tasks.total, other.activity.total], [0, 0, 0]);
+  assert.deepEqual(other, await read("0".repeat(24)), "same as an unknown project");
+  for (const fn of [getOverview, listActivity]) for (const project of ["x", "", { $ne: null }]) await assert.rejects(fn(see(a), { project }), { code: "BAD_PARAMS" });
+});
+
 test("bad params are refused", async () => {
   const p = await newProject();
   for (const bad of [{ staleDays: 0 }, { limit: 51 }, { limit: "5" }, { nope: 1 }, { staleDays: { $gt: 0 } }, null]) await assert.rejects(getOverview(see(p), bad), { code: "BAD_PARAMS" });

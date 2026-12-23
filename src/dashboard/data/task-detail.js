@@ -10,7 +10,7 @@ export { taskHistory, taskHistoryParams, taskMemory, taskMemoryParams, taskTestR
 
 export const taskDetailParams = z.strictObject({ id: idParam });
 
-const FIELDS = "project number title description checklist kind priority labels agent status active issue issue_url issue_state branch base " +
+const FIELDS = "project number title description checklist checklist_done kind priority labels agent status active issue issue_url issue_state branch base " +
   "pr_url pr_draft pr_state tests_verified review ci reopened parent depends_on created_at updated_at started_at finished_at merged_at completed_at";
 const MAX_TEXT = 20_000;
 const MAX_ITEMS = 100;
@@ -18,6 +18,15 @@ const MAX_ERRORS = 20;
 const ALWAYS = new Date("9999-01-01"); // the whole history
 
 const texts = (list, max) => (Array.isArray(list) ? list.slice(0, MAX_ITEMS).map((v) => text(v, max)).filter(Boolean) : []);
+
+// done[i] belongs to items[i]; null when progress was never recorded.
+// Compared as stored: two texts can look the same once they are cut or redacted.
+function checklistOf({ checklist, checklist_done }) {
+  const all = Array.isArray(checklist) ? checklist : [];
+  const ticked = Array.isArray(checklist_done) ? new Set(checklist_done) : null;
+  const rows = all.slice(0, MAX_ITEMS).map((v) => ({ item: text(v, 500), done: ticked?.has(v) })).filter((r) => r.item);
+  return { checklist: rows.map((r) => r.item), checklist_done: ticked && rows.map((r) => r.done), checklist_truncated: all.length > MAX_ITEMS };
+}
 
 // Same rule as the reports: work ends at the last review, else at the merge.
 function durations(t, state, now) {
@@ -62,8 +71,7 @@ export async function taskDetail(access, params) {
     project: { id: String(t.project), name: text(project?.name, 100), repository: project?.key?.startsWith("local:") ? null : text(project?.key, 200) },
     description: description.text,
     description_truncated: description.truncated,
-    checklist: texts(t.checklist, 500),
-    checklist_truncated: (t.checklist?.length ?? 0) > MAX_ITEMS,
+    ...checklistOf(t), // checklist, checklist_done, checklist_truncated
     labels: texts(t.labels, 100),
     type: text(t.kind, 40),
     priority: text(t.priority, 40),

@@ -57,6 +57,28 @@ test("a task with nothing recorded has empty lists and nulls, not invented value
   assert.deepEqual(await taskTestRuns(access(p), { id: String(_id) }), { ...empty, summary: { runs: 0, passed: 0, failed: 0, project_check: NONE, agent_command: NONE, reported: 0, checks: [], truncated: false } });
 });
 
+test("checklist ticks are matched on the stored text; without the field they are unknown", async () => {
+  const p = await newProject();
+  const long = "x".repeat(600);
+  let n = 0; // active tasks need different titles
+  const add = (extra) => addTask(p, `Checklist ${++n}`, [[at(5), { to: "in_progress" }]], extra);
+  const get = async (task) => {
+    const r = await taskDetail(access(p), { id: String(task._id) });
+    return [r.checklist, r.checklist_done, r.checklist_truncated];
+  };
+  // Both pairs look the same after redaction or cutting; only one of each is ticked. A blank item must not shift the ticks.
+  const checklist = ["API_TOKEN=abcdef123", " ", "API_TOKEN=zyxwvu987", `${long}1`, `${long}2`, "plain"];
+  const [items, done, truncated] = await get(await add({ checklist, checklist_done: [checklist[2], checklist[4], "removed item"] }));
+  const cut = `${"x".repeat(499)}…`;
+  assert.deepEqual(items, ["API_TOKEN=[REDACTED]", "API_TOKEN=[REDACTED]", cut, cut, "plain"]);
+  assert.deepEqual([done, truncated], [[false, true, false, true, false], false]);
+  assert.deepEqual(await get(await add({ checklist: ["one"] })), [["one"], null, false], "not recorded");
+  assert.deepEqual(await get(await add({ checklist: ["one"], checklist_done: [] })), [["one"], [false], false], "recorded, nothing done");
+  const many = Array.from({ length: 101 }, (_, i) => `item ${i}`);
+  const [shown, ticks, more] = await get(await add({ checklist: many, checklist_done: many }));
+  assert.deepEqual([shown.length, ticks.length, more], [100, 100, true]);
+});
+
 test("a blocked task runs on and shows its newest reason; a cancelled one stops", async () => {
   const p = await newProject();
   const b = await addTask(p, "Blocked", [[at(5), { to: "in_progress" }], [at(6), { to: "blocked", note: "first" }], [at(7), { note: "API key ka intezar" }]]);

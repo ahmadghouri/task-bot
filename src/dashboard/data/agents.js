@@ -8,9 +8,12 @@ import { dateParam, pageParams, parseParams, publicRange, QUERY_MS, rangeOf, sco
 export const MAX_CALLS = 100_000; // newest calls read for one page
 const RECENT_TASKS = 5;
 
-const range = { from: dateParam.optional(), to: dateParam.optional() };
-export const listAgentsParams = z.strictObject({ ...range, ...pageParams });
-export const listAgentSessionsParams = z.strictObject({ ...range, agent: z.string().trim().min(1).max(60).optional(), ...pageParams });
+const filters = { project: z.string().regex(/^[a-f\d]{24}$/i).optional(), from: dateParam.optional(), to: dateParam.optional() };
+export const listAgentsParams = z.strictObject({ ...filters, ...pageParams });
+export const listAgentSessionsParams = z.strictObject({ ...filters, agent: z.string().trim().min(1).max(60).optional(), ...pageParams });
+
+// Narrows the allowed projects, never widens them: a project the caller may not see gives nothing, like an unknown one.
+const narrow = (allowed, wanted) => (wanted ? { $in: allowed.$in.filter((id) => String(id) === wanted.toLowerCase()) } : allowed);
 
 const agentName = (client) => clean(client || "unknown", 60);
 const newestFirst = (a, b) => b.last - a.last || (a.id < b.id ? -1 : 1);
@@ -52,8 +55,9 @@ function byAgent(sessions) {
 }
 
 export async function listAgents(caller, input) {
-  const project = scopeOf(caller);
+  const allowed = scopeOf(caller);
   const params = parseParams(listAgentsParams, input);
+  const project = narrow(allowed, params.project);
   const period = rangeOf(params);
   const { sessions, truncated } = await readSessions(project, period);
   const { rows, ...page } = pageOf(byAgent(sessions), params);
@@ -66,8 +70,9 @@ export async function listAgents(caller, input) {
 }
 
 export async function listAgentSessions(caller, input) {
-  const project = scopeOf(caller);
+  const allowed = scopeOf(caller);
   const params = parseParams(listAgentSessionsParams, input);
+  const project = narrow(allowed, params.project);
   const period = rangeOf(params);
   const { sessions, truncated } = await readSessions(project, period);
   const wanted = params.agent && agentName(params.agent);
@@ -75,7 +80,7 @@ export async function listAgentSessions(caller, input) {
 
   const [ended, projects, tasks] = await Promise.all([
     // The end of a session that moved on to a hidden project is not shown.
-    AgentSession.find({ _id: { $in: rows.map((s) => s.id) }, project }).select("ended_at").maxTimeMS(QUERY_MS).lean(),
+    AgentSession.find({ _id: { $in: rows.map((s) => s.id) }, project: allowed }).select("ended_at").maxTimeMS(QUERY_MS).lean(),
     Project.find({ $and: [{ _id: project }, { _id: { $in: rows.flatMap((s) => s.projects) } }] }).select("name").sort({ name: 1, _id: 1 }).maxTimeMS(QUERY_MS).lean(),
     Promise.all(rows.map((s) => Task.find({ _id: { $in: s.tasks }, project }).select("project number title status").sort({ updated_at: -1, _id: 1 }).limit(RECENT_TASKS).maxTimeMS(QUERY_MS).lean())),
   ]);

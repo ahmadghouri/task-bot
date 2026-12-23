@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { whyBlocked } from "../../discord-bot/queries.js";
 import { Task, TaskEvent, TestRun } from "../../models/index.js";
-import { countTasks, iso, parseParams, projectRefs, scopeOf, text, webUrl } from "./overview-shared.js";
+import { countTasks, iso, narrow, parseParams, projectId, projectRefs, scopeOf, text, webUrl } from "./overview-shared.js";
 
 const DAY = 24 * 3600_000;
 const MAX_CHECKED_TASKS = 500; // open tasks looked at for failing checks, newest first
@@ -13,11 +13,13 @@ const STALE_STATUSES = ["planning", "in_progress", "testing", "testing_failed", 
 const FIELDS = "project number title status kind priority agent issue issue_url branch pr_url pr_draft review ci updated_at";
 
 export const overviewParams = z.strictObject({
+  project: projectId.optional(),
   staleDays: z.number().int().min(1).max(365).default(7),
   limit: z.number().int().min(1).max(50).default(10), // items per attention list; totals are always complete
 });
 
 export const activityParams = z.strictObject({
+  project: projectId.optional(),
   page: z.number().int().min(1).max(MAX_ACTIVITY).default(1),
   pageSize: z.number().int().min(1).max(100).default(20),
 });
@@ -65,8 +67,9 @@ async function checksFailing(ids, limit, refs) {
 }
 
 export async function getOverview(scope, params) {
-  const ids = scopeOf(scope);
-  const { staleDays, limit } = parseParams(overviewParams, params);
+  const allowed = scopeOf(scope);
+  const { project, staleDays, limit } = parseParams(overviewParams, params);
+  const ids = narrow(allowed, project);
   const now = new Date();
   const refs = await projectRefs(ids);
   const [counts, blocked, failing, review, stale] = await Promise.all([
@@ -94,8 +97,9 @@ export async function getOverview(scope, params) {
 
 // Newest first. Only the newest MAX_ACTIVITY events can be paged through.
 export async function listActivity(scope, params) {
-  const ids = scopeOf(scope);
-  const { page, pageSize } = parseParams(activityParams, params);
+  const allowed = scopeOf(scope);
+  const { project, page, pageSize } = parseParams(activityParams, params);
+  const ids = narrow(allowed, project);
   const filter = { project: { $in: ids } };
   const skip = (page - 1) * pageSize;
   const size = Math.min(pageSize, MAX_ACTIVITY - skip);

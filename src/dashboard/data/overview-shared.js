@@ -1,5 +1,6 @@
 // Helpers shared by the overview and the projects pages.
 import mongoose from "mongoose";
+import { z } from "zod";
 import { isActive, STATUSES } from "../../domain/status.js";
 import { BotError } from "../../errors.js";
 import { Project, Task } from "../../models/index.js";
@@ -14,6 +15,10 @@ export function scopeOf(scope) {
   if (!Array.isArray(ids) || !ids.every((id) => id instanceof mongoose.Types.ObjectId)) throw new BotError("SCOPE_REQUIRED", "projects must be a list of project ObjectIds.");
   return ids;
 }
+
+// Only ever narrows the allowed list: an id outside it gives nothing, like one that does not exist.
+export const projectId = z.string().regex(/^[0-9a-f]{24}$/i, "must be a project id");
+export const narrow = (ids, wanted) => (wanted ? ids.filter((id) => String(id) === wanted.toLowerCase()) : ids);
 
 export function parseParams(schema, params = {}) {
   const r = schema.safeParse(params);

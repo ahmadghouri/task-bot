@@ -11,7 +11,8 @@ const filters = { project: objectId.optional(), check: z.enum(CHECKS).optional()
 const inOrder = (schema) => schema.refine((p) => !p.from || !p.to || p.from <= p.to, { path: ["from"], message: "must not be after 'to'" });
 
 export const listTestRunsParams = inOrder(z.strictObject({
-  ...filters, result: z.enum(["passed", "failed"]).optional(), trust: z.enum(["verified", "unverified"]).optional(), ...paging,
+  ...filters, result: z.enum(["passed", "failed"]).optional(), trust: z.enum(["verified", "unverified"]).optional(),
+  origin: z.enum(["project_check", "agent_command", "reported"]).optional(), ...paging,
 }));
 export const checkPassRatesParams = inOrder(z.strictObject(filters));
 export const getTestRunParams = z.strictObject({ id: objectId });
@@ -22,16 +23,23 @@ const FIELDS = "project task check command source commit passed exception exit_c
 const VERIFIED = "project";
 const ORIGIN = { project: "project_check", agent: "agent_command" }; // anything else: "reported", Task Bot did not run it
 
+// The same split as `origin` of a run: an unknown or missing source is a report.
+function sourceOf(origin) {
+  const source = Object.keys(ORIGIN).find((s) => ORIGIN[s] === origin);
+  return source ? { source } : { source: { $nin: Object.keys(ORIGIN) } };
+}
+
 // `now` is moved so that a range may end in the future.
 const dayOf = (date, zone) => periodFor("daily", { date, zone, now: new Date(Date.parse(date) + 2 * 86_400_000) });
 
-function filterOf(projects, { project, check, from, to, result, trust }) {
+function filterOf(projects, { project, check, from, to, result, trust, origin }) {
   const zone = reportZone();
   const filter = {
     project: scopeOf(projects, project),
     ...(check && { check: check === "test" ? { $in: ["test", null] } : check }), // runs from before Phase 3 have no check
     ...(result && { passed: result === "passed" }),
     ...(trust && { source: trust === "verified" ? VERIFIED : { $ne: VERIFIED } }),
+    ...(origin && { $and: [sourceOf(origin)] }), // $and: trust may ask for a source as well
     ...((from || to) && { created_at: { ...(from && { $gte: dayOf(from, zone).start }), ...(to && { $lt: dayOf(to, zone).end }) } }),
   };
   return { filter, period: { from: from ?? null, to: to ?? null, zone } };

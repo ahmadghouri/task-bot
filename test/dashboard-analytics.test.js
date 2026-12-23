@@ -107,6 +107,21 @@ test("other projects stay hidden; no projects means nothing; a missing scope thr
   assert.equal((await getAnalyticsSeries(scope(mine, other), week)).totals.tasks.merged, 1);
   for (const fn of [getAnalyticsSeries, getTaskBreakdown]) for (const bad of [undefined, {}, { projects: null }]) await assert.rejects(fn(bad, week), { code: "SCOPE_MISSING" });
 });
+test("the project param only narrows the allowed projects", async () => {
+  const [a, b, hidden] = [await newProject(), await newProject(), await newProject()];
+  for (const p of [a, b, hidden]) await addRun(await merged(p, "A"), "2026-03-10T06:00:00Z", "test", true);
+  const counts = async (project) => {
+    const params = { ...week, ...(project && { project }) };
+    const { totals } = await getAnalyticsSeries(scope(a, b), params);
+    return [totals.tasks.started, totals.tasks.merged, totals.checks.runs, (await getTaskBreakdown(scope(a, b), params)).totals.created];
+  };
+  assert.deepEqual(await counts(), [2, 2, 2, 2]);
+  assert.deepEqual(await counts(String(a._id)), [1, 1, 1, 1]);
+  assert.deepEqual(await counts(String(a._id).toUpperCase()), [1, 1, 1, 1]);
+  for (const id of [String(hidden._id), "f".repeat(24)]) assert.deepEqual(await counts(id), [0, 0, 0, 0]);
+  for (const project of ["", "x", { $ne: null }, [String(a._id)]])
+    for (const fn of [getAnalyticsSeries, getTaskBreakdown]) await assert.rejects(fn(scope(a, b), { ...week, project }), { code: "PARAMS_INVALID" }, JSON.stringify(project));
+});
 test("bad params are refused, defaults end today", async () => {
   const s = scope(await newProject());
   const cases = [

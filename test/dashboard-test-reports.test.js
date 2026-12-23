@@ -50,6 +50,13 @@ test("only the project's own check is verified; unknown sources and values are t
   assert.deepEqual([claim.reported_by, claim.note, claim.duration_ms], ["Codex", "ran by hand, token=[REDACTED]", null]);
   assert.equal((await listTestRuns(seen(p), { trust: "verified" })).total, 2);
   assert.equal((await listTestRuns(seen(p), { trust: "unverified" })).total, 3);
+  for (const [origin, total] of [["project_check", 2], ["agent_command", 1], ["reported", 2]]) {
+    const r = await listTestRuns(seen(p), { origin });
+    assert.equal(r.total, total, origin);
+    assert.ok(r.items.every((i) => i.origin === origin), origin);
+  }
+  assert.equal((await listTestRuns(seen(p), { trust: "unverified", origin: "agent_command" })).total, 1);
+  assert.equal((await listTestRuns(seen(p), { trust: "verified", origin: "reported" })).total, 0, "both filters apply");
   assert.deepEqual((await checkPassRates(seen(p), {})).checks, [
     { check: "test", project_check: { runs: 2, passed: 1, failed: 1, pass_rate: 0.5 }, agent_command: { runs: 1, passed: 1, failed: 0, pass_rate: 1 }, reported: { runs: 1, passed: 0, failed: 0 } },
     { check: "e2e", project_check: { runs: 0, passed: 0, failed: 0, pass_rate: null }, agent_command: { runs: 0, passed: 0, failed: 0, pass_rate: null }, reported: { runs: 1, passed: 1, failed: 0 } },
@@ -118,7 +125,7 @@ test("bad params are refused", async () => {
     await assert.rejects(listTestRuns(seen(p), params), { code: "PARAMS_INVALID" }, JSON.stringify(params));
     await assert.rejects(checkPassRates(seen(p), params), { code: "PARAMS_INVALID" }, JSON.stringify(params));
   }
-  for (const params of [{ pageSize: 1000 }, { result: "maybe" }, { trust: true }]) await assert.rejects(listTestRuns(seen(p), params), { code: "PARAMS_INVALID" });
+  for (const params of [{ pageSize: 1000 }, { result: "maybe" }, { trust: true }, { origin: "agent" }]) await assert.rejects(listTestRuns(seen(p), params), { code: "PARAMS_INVALID" });
   for (const id of [undefined, "x", { $ne: null }]) await assert.rejects(getTestRun(seen(p), { id }), { code: "PARAMS_INVALID" });
 });
 

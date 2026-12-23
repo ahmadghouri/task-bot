@@ -73,6 +73,25 @@ test("a session shared by two projects shows only the caller's part", async () =
   assert.doesNotMatch(JSON.stringify([r, await listAgents(scope(mine), week)]), /hidden|secret-agent|2026-03-12T/i);
   assert.equal((await listAgentSessions(scope(mine, other), { ...week, agent: "codex" })).items[0].tool_calls, 4);
 });
+test("project filter narrows the allowed projects and never widens them", async () => {
+  const [a, b, hidden] = [await newProject("a"), await newProject("b"), await newProject("hidden")];
+  await addCalls(a, "codex", "n1", [["2026-03-10T06:00:00Z", true]]);
+  await addCalls(b, "codex", "n1", [["2026-03-11T06:00:00Z", true]]);
+  await addCalls(b, "claude-code", "n2", [["2026-03-12T06:00:00Z", true]]);
+  await addCalls(hidden, "secret-agent", "n3", [["2026-03-12T06:00:00Z", true]]);
+  await AgentSession.updateOne({ _id: "n1" }, { $set: { project: b._id, ended_at: new Date("2026-03-11T08:00:00Z") } });
+  const only = { ...week, project: String(a._id).toUpperCase() };
+  assert.deepEqual((await listAgents(scope(a, b), only)).items.map((r) => [r.agent, r.tool_calls]), [["codex", 1]]);
+  const { items } = await listAgentSessions(scope(a, b), only);
+  assert.deepEqual(items.map((s) => [s.id, s.tool_calls, s.projects.map((p) => p.name), s.ended_at]), [["n1", 1, ["a"], "2026-03-11T08:00:00.000Z"]]);
+  for (const fn of [listAgents, listAgentSessions]) {
+    assert.equal((await fn(scope(a, b), week)).total, 2, "no filter: every allowed project");
+    const unseen = await fn(scope(a, b), { ...week, project: String(hidden._id) });
+    assert.deepEqual([unseen.items, unseen.total], [[], 0]);
+    assert.deepEqual(unseen, await fn(scope(a, b), { ...week, project: "f".repeat(24) }), "same as an unknown project");
+    assert.equal((await fn(scope(), only)).total, 0);
+  }
+});
 test("empty data, missing scope, bad params", async () => {
   const p = await newProject();
   for (const fn of [listAgents, listAgentSessions]) {
@@ -81,7 +100,7 @@ test("empty data, missing scope, bad params", async () => {
       assert.deepEqual([r.items, r.total, r.page, r.pageSize], [[], 0, 1, 20]);
     }
     for (const bad of [undefined, {}, { projects: "all" }]) await assert.rejects(fn(bad, week), { code: "SCOPE_MISSING" });
-    for (const params of [{ page: 0 }, { page: "x" }, { pageSize: 101 }, { pageSize: 1.5 }, { agent: { $ne: "" } }, { interval: "daily" }, { other: 1 }]) await assert.rejects(fn(scope(p), params), { code: "PARAMS_INVALID" }, JSON.stringify(params));
+    for (const params of [{ page: 0 }, { page: "x" }, { pageSize: 101 }, { pageSize: 1.5 }, { agent: { $ne: "" } }, { project: "x" }, { project: { $ne: "" } }, { interval: "daily" }, { other: 1 }]) await assert.rejects(fn(scope(p), params), { code: "PARAMS_INVALID" }, JSON.stringify(params));
     await assert.rejects(fn(scope(p), { from: "2020-01-01" }), { code: "DATE_RANGE_TOO_LONG" });
   }
 });
