@@ -1,4 +1,4 @@
-import type { ColumnDef } from "@tanstack/react-table"
+import type { ColumnDef } from "@/components/data-table"
 
 import { ProjectLink, TaskLink } from "@/components/links"
 import { Badge } from "@/components/ui/badge"

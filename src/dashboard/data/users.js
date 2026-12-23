@@ -4,6 +4,7 @@ import { inTransaction } from "../../db/connection.js";
 import { BotError } from "../../errors.js";
 import { AuditLog, Project, User } from "../../models/index.js";
 import { clean } from "../../reports/text.js";
+import { revokeSessions } from "../server/sessions.js";
 import { ENABLED_OWNER, parseParams, requireOwner } from "./users-owner.js";
 
 const FIELDS = "email role projects disabled created_at"; // a whitelist: password and session fields never leave the database
@@ -83,6 +84,7 @@ export async function updateUser({ actor } = {}, params) {
 
     if (actions.length) {
       await User.updateOne({ _id: user._id }, { $set: set }, { session, runValidators: true });
+      if (set.disabled) await revokeSessions(user._id, session); // enabling the user later must not revive an old login
       await AuditLog.insertMany(actions.map((action) => ({ action, ok: true, actor: `dashboard:${actorId}` })), { session });
     }
     const [item] = await toItems([{ ...user, ...set }], session);

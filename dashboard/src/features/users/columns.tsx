@@ -1,4 +1,4 @@
-import type { ColumnDef } from "@tanstack/react-table"
+import type { ColumnDef } from "@/components/data-table"
 import { PencilIcon } from "lucide-react"
 
 import { ProjectLink } from "@/components/links"
