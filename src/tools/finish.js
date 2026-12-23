@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withLease } from "../db/lease.js";
 import { BotError } from "../errors.js";
 import { gh, git, run, withBodyFile } from "../exec.js";
+import { findConflicts } from "../git/conflicts.js";
 import { findPr } from "../github.js";
 import { Task } from "../models/index.js";
 import { qualityConfig } from "../quality/config.js";
@@ -95,6 +96,10 @@ async function finish(repo, task, { summary, draft, agentCommand }) {
   await git(root, "fetch", "origin", `+refs/heads/${task.base}:refs/remotes/origin/${task.base}`);
   const ahead = await git(root, "rev-list", "--count", `origin/${task.base}..HEAD`);
   if (ahead.ok && ahead.out === "0") throw new BotError("NO_COMMITS", "Is branch par koi naya commit nahi, PR ke liye kuch nahi hai.");
+  // Before the checks: they would have to run again after the conflict is resolved.
+  const conflicts = await findConflicts(root, task.base);
+  if (conflicts.length)
+    throw new BotError("MERGE_CONFLICT", `origin/${task.base} ke saath conflict hai, PR nahi banaya:\n${conflicts.map((f) => `- ${f}`).join("\n")}\n\nIs branch mein "git merge origin/${task.base}" chalao, conflicts hal karke commit karo, phir finish_task dobara.`);
 
   const quality = qualityConfig(projectConfig(repo));
   let current = Object.keys(quality.checks).length || agentCommand ? await transition(task, "testing") : task;

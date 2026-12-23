@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { withLease } from "../db/lease.js";
+import { KIND_NAMES, KINDS } from "../domain/kinds.js";
 import { BotError } from "../errors.js";
 import { git } from "../exec.js";
+import { addWorktree, copyPrivateFiles, listWorktrees, samePath, worktreePath } from "../git/worktrees.js";
 import { applyLabels, createIssue, editIssueBody, findOpenIssue, issueBody, mergeIssueBody } from "../github.js";
 import { Project } from "../models/index.js";
 import { redact } from "../redact.js";
@@ -15,9 +17,6 @@ import { syncMerged } from "../sync.js";
 import { slugify, titleKey } from "../util.js";
 import { projectDir } from "./common.js";
 
-const KIND_LABEL = { feat: "enhancement", fix: "bug", docs: "documentation", chore: "chore", refactor: "refactor" };
-const KIND_DISPLAY = { feat: "Feature", fix: "Bug fix", docs: "Docs", chore: "Chore", refactor: "Refactor" };
-
 export const name = "start_task";
 export const config = {
   description:
@@ -27,10 +26,11 @@ export const config = {
     title: z.string().trim().min(1).max(200).describe("Task ka chhota clear title, e.g. 'Make navbar responsive'"),
     description: z.string().describe("Task ki tafseel: kya karna hai, kyun, approach"),
     checklist: z.array(z.string()).describe("Kaam ke steps (3-7 items)"),
-    kind: z.enum(["feat", "fix", "chore", "docs", "refactor"]).default("feat").describe("Branch prefix ke liye task ki qisam"),
-    priority: z.enum(["low", "medium", "high"]).default("medium").describe("Task ki priority"),
+    kind: z.enum(KIND_NAMES).default("feat").describe("Branch prefix ke liye task ki qisam. hotfix = production ka fori masla"),
+    priority: z.enum(["low", "medium", "high"]).optional().describe("Task ki priority (na do to medium, hotfix ke liye high)"),
     agent: z.string().default("Claude Code").describe("Kaam karne wala agent (Claude Code / Codex / Cursor)"),
     extra_labels: z.array(z.string()).optional().describe("Mazeed labels, e.g. ['backend', 'ui']"),
+    worktree: z.boolean().default(false).describe("True = task apne alag folder (git worktree) mein, taake kai agents ek saath kaam kar sakein. Mojooda folder ki branch aur uncommitted changes nahi chherta"),
   },
 };
 
@@ -65,7 +65,8 @@ async function claim({ repo, project }, fields) {
   return { task: await createTask(project, { ...fields, status: "planning", worktree: root }), base, found };
 }
 
-async function linkIssue(root, task, base, found) {
+async function linkIssue(repo, task, base, found, separate) {
+  const { root } = repo;
   if (task.issue) return { task, reused: true };
   let reused = Boolean(found);
   const issue = await runOnce({
@@ -80,15 +81,24 @@ async function linkIssue(root, task, base, found) {
     create: () => createIssue(root, task.title, mergeIssueBody("", task)),
   });
   const branch = `${task.kind}/${issue.number}-${slugify(task.title)}`;
-  const set = { issue: issue.number, issue_url: issue.url, branch, base };
+  const set = { issue: issue.number, issue_url: issue.url, branch, base, ...(separate && { worktree: worktreePath(repo, branch) }) };
   return { task: await record(task, { type: "linked", set, note: `Issue #${issue.number}, branch ${branch}` }), reused };
 }
 
-async function checkout(root, { issue, branch, base }) {
+// Returns the folder that holds the task's branch.
+async function checkout(repo, { issue, branch, base }, separate) {
+  const { root } = repo;
+  // A crashed attempt may have put the branch somewhere already; that place wins over the `worktree` input.
+  const dir = worktreePath(repo, branch);
+  const at = (await listWorktrees(root)).find((w) => w.branch === branch || samePath(w.path, dir));
+  if (separate || (at && samePath(at.path, dir))) return at && !at.missing && !samePath(at.path, dir) ? at.path : addWorktree(root, { dir, branch, base });
+  if (at && !at.missing && !samePath(at.path, root)) return at.path;
+
   const exists = (await git(root, "show-ref", "--verify", "--quiet", `refs/heads/${branch}`)).ok; // from a crashed attempt
   // --no-track: otherwise a plain "git push" could target the base branch
   const r = exists ? await git(root, "switch", branch) : await git(root, "checkout", "--no-track", "-b", branch, `origin/${base}`);
   if (!r.ok) throw new BotError("BRANCH_FAILED", `Branch nahi bani. Issue #${issue} maujood hai, start_task dobara chalane par wahi use hoga:\n${r.out}`);
+  return root;
 }
 
 const startedCard = (task, projectName) => ({
@@ -102,7 +112,7 @@ const startedCard = (task, projectName) => ({
       { name: "Project", value: projectName, inline: true },
       { name: "Agent", value: task.agent, inline: true },
       { name: "Priority", value: task.priority[0].toUpperCase() + task.priority.slice(1), inline: true },
-      { name: "Type", value: KIND_DISPLAY[task.kind], inline: true },
+      { name: "Type", value: KINDS[task.kind].display, inline: true },
       { name: "Branch", value: "`" + task.branch + "`", inline: false },
       { name: "Status", value: "🟠 In Progress", inline: true },
       { name: "Started", value: new Date().toLocaleString(), inline: true },
@@ -114,24 +124,28 @@ const startedCard = (task, projectName) => ({
 export async function handler(input, meta) {
   const ctx = await openProject(input.project_dir, meta);
   const { root } = ctx.repo;
-  const { title, description, checklist, kind, priority, agent, extra_labels: labels = [] } = redact(input);
-  await assertClean(ctx.repo, name);
+  const { worktree: separate } = input;
+  const { title, description, checklist, kind, agent, extra_labels: labels = [], priority = kind === "hotfix" ? "high" : "medium" } = redact(input);
+  if (!separate) await assertClean(ctx.repo, name);
   const notes = await syncMerged(ctx);
 
   // One start at a time per project, so two agents cannot create the same issue.
   return withLease(Project, ctx.project._id, "start", { wait: 90_000 }, async () => {
-    await assertClean(ctx.repo, name);
+    if (!separate) await assertClean(ctx.repo, name);
     const plan = await claim(ctx, { title, description, checklist, kind, priority, agent: agent || "AI agent", labels });
     meta.task = plan.task._id;
-    const { task, reused } = await linkIssue(root, plan.task, plan.base, plan.found);
-    await checkout(root, task);
+    const { task, reused } = await linkIssue(ctx.repo, plan.task, plan.base, plan.found, separate);
+    const place = await checkout(ctx.repo, task, separate);
+    const elsewhere = !samePath(place, root);
+    if (elsewhere) notes.push(...(await copyPrivateFiles(ctx.repo.mainRoot, place)));
+    else if (separate) notes.push("task ki branch pehle se isi folder mein thi, is liye alag worktree nahi bana");
 
-    const applied = await applyLabels(root, task.issue, [KIND_LABEL[task.kind], `${task.priority} priority`, ...task.labels]);
+    const applied = await applyLabels(root, task.issue, [KINDS[task.kind].label, `${task.priority} priority`, ...task.labels]);
     const old = await issueBody(root, task.issue);
     const edited = old.ok && (await editIssueBody(root, task.issue, mergeIssueBody(old.out, task)));
     if (!edited?.ok) notes.push("issue mein branch ka naam nahi likha ja saka");
 
-    await transition(task, "in_progress", { set: { started_at: new Date() }, notify: startedCard(task, ctx.project.name) });
+    await transition(task, "in_progress", { set: { started_at: new Date(), worktree: place }, notify: startedCard(task, ctx.project.name) });
     const discord = await deliver(task._id, { force: true, wait: 10_000 });
 
     return [
@@ -139,10 +153,12 @@ export async function handler(input, meta) {
       `- Task: TB-${task.number}`,
       `- Issue: #${task.issue} ${task.issue_url}${reused ? " (pehle se maujood tha, wahi use kiya)" : ""}`,
       `- Labels: ${applied.join(", ") || "koi nahi"}`,
-      `- Branch: ${task.branch} (checkout ho chuki hai)`,
+      `- Branch: ${task.branch} (${elsewhere ? "alag worktree mein" : "checkout ho chuki hai"})`,
+      ...(elsewhere ? [`- Worktree: ${place}`] : []),
       `- Base: ${task.base}`,
       `- Discord: ${discord}`,
       ...notes.map((n) => `- Note: ${n}`),
+      ...(elsewhere ? [`\n👉 Saara kaam is folder mein karo: ${place}\nHar task-bot tool ko project_dir: "${place}" do. Pehle wale folder ki branch aur files nahi chheri gayin.\nDependencies wahan install NAHI hain: pehle install karo (e.g. npm install).`] : []),
       "\nAb is branch par kaam karo. Bare steps ke baad update_task, aur mukammal hone par finish_task chalao.",
     ].join("\n");
   });

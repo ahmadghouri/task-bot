@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasOwnWorktree } from "../git/worktrees.js";
 import { currentBranch } from "../repo.js";
 import { countPending, lastFailed } from "../repositories/notifications.js";
 import { listTasks } from "../repositories/tasks.js";
@@ -16,7 +17,7 @@ export const config = {
 function line(t, current) {
   const from = t.started_at || t.created_at;
   const time = humanDuration((t.finished_at || Date.now()) - from);
-  return `${t.branch === current ? "👉" : "  "} TB-${t.number} #${t.issue ?? "-"} [${t.status}${t.pr_draft && t.active ? ", draft" : ""}] ${t.title} (${t.branch ?? "branch nahi bani"}) ⏱️ ${time}${t.pr_url ? " PR: " + t.pr_url : ""}`;
+  return `${t.branch === current ? "👉" : "  "} TB-${t.number} #${t.issue ?? "-"} [${t.status}${t.pr_draft && t.active ? ", draft" : ""}] ${t.title} (${t.branch ?? "branch nahi bani"}) ⏱️ ${time}${t.pr_url ? " PR: " + t.pr_url : ""}${hasOwnWorktree(t) ? `\n     📁 ${t.worktree}` : ""}`;
 }
 
 export async function handler({ project_dir, page }, meta) {
