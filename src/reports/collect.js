@@ -25,7 +25,7 @@ const countEvents = (project, created_at) => TaskEvent.aggregate([
 ]);
 
 const countTests = (project, created_at) => TestRun.aggregate([
-  { $match: { project, created_at } },
+  { $match: { project, created_at, source: { $ne: "reported" } } }, // only what the bot ran itself
   { $group: { _id: { project: "$project", check: { $ifNull: ["$check", "test"] } }, runs: { $sum: 1 }, passed: { $sum: { $cond: ["$passed", 1, 0] } } } },
   { $sort: { "_id.check": 1 } },
 ]);

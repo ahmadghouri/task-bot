@@ -51,6 +51,7 @@ export function transition(task, to, { set, unset, inc, note, notify } = {}) {
   return change(task, { status: task.status }, update, { type: "status", from: task.status, to, note, notify });
 }
 
-export const record = (task, { type = "progress", set = {}, unset, note, notify } = {}) => change(task, {}, { $set: set, ...(unset && { $unset: unset }) }, { type, note, notify });
+// when: extra condition on the stored task; STALE_TASK if it no longer holds.
+export const record = (task, { type = "progress", set = {}, unset, note, notify, when = {} } = {}) => change(task, when, { $set: set, ...(unset && { $unset: unset }) }, { type, note, notify });
 
 export const advance = (task, to, options) => (task.status === to ? record(task, options) : transition(task, to, options));

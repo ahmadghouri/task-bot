@@ -10,6 +10,8 @@ import { redact } from "../redact.js";
 import { assertClean, baseBranch } from "../repo.js";
 import { findActiveByIssue, findActiveByTitle } from "../repositories/tasks.js";
 import { deliver } from "../services/notifications.js";
+import { adopt } from "../services/links.js";
+import { rememberRequirements } from "../services/memory.js";
 import { runOnce } from "../services/operations.js";
 import { openProject } from "../services/projects.js";
 import { createTask, record, transition } from "../services/tasks.js";
@@ -34,7 +36,7 @@ export const config = {
   },
 };
 
-async function branchFor(root, issue) {
+export async function branchFor(root, issue) {
   const local = await git(root, "for-each-ref", "--format=%(refname:short)", `refs/heads/*/${issue}-*`);
   const remote = await git(root, "ls-remote", "--heads", "origin", `refs/heads/*/${issue}-*`);
   if (!local.ok || !remote.ok) throw new BotError("GIT_FAILED", "Branch check nahi ho saka:\n" + (local.ok ? remote.out : local.out));
@@ -44,7 +46,7 @@ async function branchFor(root, issue) {
 const isRunning = (t) => new BotError("DUPLICATE_TASK", `Ye task pehle se chal raha hai: TB-${t.number} "${t.title}" (issue #${t.issue}, branch \`${t.branch}\`, ${t.status}).\nresume_task chalao. Alag kaam hai to title badlo.`);
 
 // Saves the plan first. If a later step fails, the same start_task call continues from here.
-async function claim({ repo, project }, fields) {
+async function claim({ repo, project }, fields, links) {
   const { root } = repo;
   const earlier = await findActiveByTitle(project._id, titleKey(fields.title));
   if (earlier && earlier.status !== "planning") throw isRunning(earlier);
@@ -53,7 +55,7 @@ async function claim({ repo, project }, fields) {
   const base = await baseBranch(repo);
   const fetched = await git(root, "fetch", "origin", `+refs/heads/${base}:refs/remotes/origin/${base}`);
   if (!fetched.ok) throw new BotError("BASE_FETCH_FAILED", `origin/${base} fetch nahi hui, is liye issue nahi banaya:\n${fetched.out}`);
-  if (earlier) return { task: earlier, base };
+  if (earlier) return { task: links ? await adopt(earlier, links) : earlier, base };
 
   const found = await findOpenIssue(root, fields.title);
   if (found) {
@@ -62,7 +64,7 @@ async function claim({ repo, project }, fields) {
     const branch = await branchFor(root, found.number);
     if (branch) throw new BotError("BRANCH_EXISTS", `Issue #${found.number} ki branch \`${branch}\` pehle se hai.\nresume_task ko branch: "${branch}" ke saath chalao.`);
   }
-  return { task: await createTask(project, { ...fields, status: "planning", worktree: root }), base, found };
+  return { task: await createTask(project, { ...fields, ...links, status: "planning", worktree: root }), base, found };
 }
 
 async function linkIssue(repo, task, base, found, separate) {
@@ -121,7 +123,8 @@ const startedCard = (task, projectName) => ({
   },
 });
 
-export async function handler(input, meta) {
+// checkLinks: create_subtask uses it to check and return the parent and dependencies, inside the lease.
+export async function handler(input, meta, checkLinks) {
   const ctx = await openProject(input.project_dir, meta);
   const { root } = ctx.repo;
   const { worktree: separate } = input;
@@ -132,13 +135,16 @@ export async function handler(input, meta) {
   // One start at a time per project, so two agents cannot create the same issue.
   return withLease(Project, ctx.project._id, "start", { wait: 90_000 }, async () => {
     if (!separate) await assertClean(ctx.repo, name);
-    const plan = await claim(ctx, { title, description, checklist, kind, priority, agent: agent || "AI agent", labels });
+    const links = await checkLinks?.(ctx.project);
+    const plan = await claim(ctx, { title, description, checklist, kind, priority, agent: agent || "AI agent", labels, client: meta.client }, links);
     meta.task = plan.task._id;
     const { task, reused } = await linkIssue(ctx.repo, plan.task, plan.base, plan.found, separate);
     const place = await checkout(ctx.repo, task, separate);
     const elsewhere = !samePath(place, root);
     if (elsewhere) notes.push(...(await copyPrivateFiles(ctx.repo.mainRoot, place)));
     else if (separate) notes.push("task ki branch pehle se isi folder mein thi, is liye alag worktree nahi bana");
+
+    await rememberRequirements(root, task, meta, { reused });
 
     const applied = await applyLabels(root, task.issue, [KINDS[task.kind].label, `${task.priority} priority`, ...task.labels]);
     const old = await issueBody(root, task.issue);
