@@ -4,7 +4,8 @@ export const findActiveByTitle = (project, title_key) => Task.findOne({ project,
 export const findActiveByIssue = (project, issue) => Task.findOne({ project, issue, active: true }).lean();
 export const findById = (id) => Task.findById(id).lean();
 
-// A branch can have an old finished task; the running one wins.
+// A branch or issue can have an old finished task; the running one wins.
+export const findByIssue = (project, issue) => Task.findOne({ project, issue }).sort({ active: -1, created_at: -1 }).lean();
 export const findByBranch = (project, branch) => Task.findOne({ project, branch }).sort({ active: -1, created_at: -1 }).lean();
 
 export const findToSync = (project) =>

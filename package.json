@@ -1,10 +1,11 @@
 {
   "name": "task-bot",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Development Workflow MCP Server - GitHub issues/branches/PRs + Discord tickets",
   "main": "index.js",
   "scripts": {
     "test": "node test/run.mjs",
+    "server": "node server.js",
     "migrate": "node scripts/migrate.js",
     "report": "node scripts/report.js",
     "discord-bot": "node discord-bot.js"

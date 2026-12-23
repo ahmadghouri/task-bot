@@ -14,6 +14,7 @@ AI agent (Claude Code / Codex / Cursor) ko task do → bot GitHub issue + branch
 | `task_status` | Sab tasks ki list + durations; merged PRs ka Discord status sync |
 | `setup_project` | Naye project mein pura workflow install (templates + hooks + pre-push block + test command) |
 | `cleanup_task` | Merged task ka worktree aur local branch hatata hai. Pehle sirf dikhata hai; `confirm: true` par hatata hai. Remote branch nahi chherta |
+| `get_daily_report`, `get_weekly_report` | Client ko bhejne layak English report: mukammal, chalta aur ruka hua kaam, PRs, tests, waqt |
 
 ## Hifazat (guards)
 
@@ -60,12 +61,22 @@ Ye `CLAUDE.local.md`, `AGENTS.md`, `.taskbot.json`, Claude hook aur pre-push hoo
 
 `start_task` ko `worktree: true` do: task `<repo>-worktrees/<issue>-<naam>` folder mein khulta hai aur aap ka mojooda folder waisa hi rehta hai. Us folder mein dependencies khud install karni hoti hain, aur `.env` copy nahi hoti. Git 2.38 ya naya chahiye.
 
+## Optional hisse
+
+| Command | Kaam | Tareeqa |
+|---|---|---|
+| `npm run server` | GitHub webhooks: PR merge, review, CI aur issue band hone par task aur Discord card foran update | [docs/WEBHOOKS.md](docs/WEBHOOKS.md) |
+| `npm run discord-bot` | Discord commands: `/tasks /status /blocked /review /today /weekly /resume`. Sirf dekhne ke liye, sirf ijazat wale users aur channels | [docs/DISCORD_BOT.md](docs/DISCORD_BOT.md) |
+| `npm run report -- daily` | Terminal se report. `weekly`, `--date`, `--project`, `--all` bhi | |
+
+Discord ka pehla card hamesha task ki taaza halat dikhata hai. Baqi updates usi ticket ke andar aate hain.
+
 ## Zaruri baatein
 
 - GitHub ka kaam `gh` CLI se hota hai: `gh auth login` hona chahiye
 - Repo mein `origin` remote set ho aur base branch us par maujood ho
 - MongoDB chal raha ho (default `127.0.0.1:27017`, database `taskbot`) ya `.env` mein `MONGO_URI`
-- PR merge ka Discord card tab jata hai jab koi bot tool chale. Khud-ba-khud sync Phase 4 mein
+- PR merge ya review ka Discord update tab jata hai jab koi bot tool chale. Foran chahiye to webhooks lagayein (neeche)
 
 ## Code
 

@@ -16,7 +16,7 @@ import * as checks from "./src/tools/checks.js";
 import * as cleanup from "./src/tools/cleanup.js";
 import * as reports from "./src/tools/reports.js";
 
-const server = new McpServer({ name: "task-bot", version: "2.3.0" });
+const server = new McpServer({ name: "task-bot", version: "2.4.0" });
 
 for (const tool of [start, update, finish, resume, status, setup, checks, cleanup, reports.daily, reports.weekly]) {
   server.registerTool(tool.name, tool.config, async (input) => {

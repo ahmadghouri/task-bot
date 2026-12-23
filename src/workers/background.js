@@ -4,28 +4,30 @@ import { deliverDue } from "../services/notifications.js";
 import { recoverStuckTasks } from "../services/recovery.js";
 
 // Runs while an agent has the bot open: resends Discord messages and frees stuck tasks.
-// It never touches git: switching branches in the background could disturb the user.
-export function startWorker() {
+// server.js runs it too and adds its own jobs. It never touches git: switching branches in the background could disturb the user.
+export function startWorker(jobs = []) {
   const seconds = Number(setting("TASKBOT_WORKER_SECONDS") || 15);
-  if (!seconds) return () => {};
-  let running = false;
+  if (!seconds) return async () => {};
+  let running;
   let lastError = "";
-  const tick = async () => {
-    if (running) return;
-    running = true;
+  const work = async () => {
     try {
       await connectDb();
       await recoverStuckTasks();
+      for (const job of jobs) await job();
       await deliverDue();
       lastError = "";
     } catch (e) {
       if (e.message !== lastError) console.error(`[task-bot] worker: ${e.message}`);
       lastError = e.message;
-    } finally {
-      running = false;
     }
   };
+  const tick = () => { running ||= work().finally(() => { running = undefined; }); };
   const timer = setInterval(tick, seconds * 1000);
   tick();
-  return () => clearInterval(timer);
+  // resolves once the current round is over
+  return async () => {
+    clearInterval(timer);
+    await running;
+  };
 }

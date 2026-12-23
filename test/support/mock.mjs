@@ -9,13 +9,14 @@ const read = () => JSON.parse(fs.readFileSync(FILE, "utf8"));
 const write = (d) => fs.writeFileSync(FILE, JSON.stringify(d));
 const fail = (m) => { throw Object.assign(new Error(m), { stderr: m, code: 1 }); };
 
-async function fakeGh(a) {
+async function fakeGh(a, { cwd } = {}) {
   await new Promise((r) => setTimeout(r, 15));
   const d = read();
   const opt = (n) => a[a.indexOf(n) + 1];
   const body = () => fs.readFileSync(opt("--body-file"), "utf8");
   const cmd = `${a[0]} ${a[1]}`;
   if (d.fail?.[cmd]) fail(d.fail[cmd]);
+  if (!cwd && !a.includes("--repo")) fail("not a git repository");
   const issue = d.issues.find((i) => String(i.number) === a[2]);
   const pr = d.prs.find((p) => p.url === a[2]);
   switch (cmd) {
@@ -55,18 +56,25 @@ function execFile(...args) {
   if (args[0] === "gh") throw new Error("gh must go through the mock");
   return original.apply(this, args);
 }
-execFile[promisify.custom] = async (c, a, o) => (c === "gh" ? { stdout: await fakeGh(a), stderr: "" } : real(c, a, o));
+execFile[promisify.custom] = async (c, a, o) => (c === "gh" ? { stdout: await fakeGh(a, o), stderr: "" } : real(c, a, o));
 cp.execFile = execFile;
 syncBuiltinESMExports();
 
+// Discord. Set discord.status to break everything, discord.gone when the ticket message was deleted.
 globalThis.fetch = async (url, o) => {
   const d = read();
   const b = JSON.parse(o.body);
   const thread = new URL(url).searchParams.get("thread_id");
   if (d.discord.status) return Response.json({}, { status: d.discord.status });
+  if (o.method === "PATCH") {
+    if (d.discord.gone) return Response.json({ code: 10008 }, { status: 404 });
+    (d.discord.edits ||= []).push({ ...b, id: new URL(url).pathname.split("/").pop(), thread });
+    write(d);
+    return Response.json({});
+  }
   if (d.discord.text && b.thread_name) return Response.json({ code: 220003 }, { status: 400 });
   if (!d.discord.text && !b.thread_name && !thread) return Response.json({ code: 220001 }, { status: 400 });
   d.discord.sent.push({ ...b, thread });
   write(d);
-  return Response.json({ channel_id: thread || "T" + d.discord.sent.length });
+  return Response.json({ id: "M" + d.discord.sent.length, channel_id: thread || "T" + d.discord.sent.length });
 };
