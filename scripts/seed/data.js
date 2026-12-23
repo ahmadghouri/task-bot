@@ -62,7 +62,7 @@ async function addTasks(project, repo, count, now) {
     const passed = !(flow.includes("testing_failed") && check === "test");
     return { ...ids, check, command: `npm run ${check}`, source: "project", commit: String(i + 1).padStart(40, "a"), passed, exit_code: passed ? 0 : 1, duration_ms: 1500 * (n + 1) + i * 90, ...(check === "test" && { tests_passed: passed ? 42 : 40, tests_failed: passed ? 0 : 2 }), created_at: at(1) };
   })));
-  await insert(TaskMemory, each((ids, { at }, i) => ["requirement", "decision", "next_step"].map((kind) => ({ ...ids, kind, text: `Demo ${kind} for task ${i + 1}.`, agent: AGENTS[i % 3], created_at: at(0) }))));
+  await insert(TaskMemory, each((ids, { at }, i) => ["requirement", "decision", "next_step"].map((kind, n) => ({ ...ids, seq: n + 1, kind, text: `Demo ${kind} for task ${i + 1}.`, agent: AGENTS[i % 3], created_at: at(0) }))));
   await insert(NotificationJob, each((ids, { at }, i) => {
     const status = i % 5 === 0 ? "failed" : i % 5 === 1 ? "pending" : "sent";
     return [{ ...ids, seq: 1, payload: { content: "Demo" }, status, attempts: status === "failed" ? 5 : 1, ...(status === "failed" && { last_error: "Discord 503" }), ...(status === "sent" && { sent_at: at(0) }), next_attempt_at: at(1), created_at: at(0), updated_at: at(0) }];

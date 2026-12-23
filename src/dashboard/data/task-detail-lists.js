@@ -92,7 +92,7 @@ export async function taskMemory(access, raw) {
   const { task, params } = await openTask(access, taskMemoryParams, raw);
   const filter = { ...ofTask(task), ...(params.kind && { kind: params.kind }) };
   const [list, states] = await Promise.all([
-    pageOf(TaskMemory, filter, { created_at: -1, _id: -1 }, "seq kind text agent created_at", params, (m) => ({
+    pageOf(TaskMemory, filter, { seq: -1, _id: -1 }, "seq kind text agent created_at", params, (m) => ({
       id: String(m._id), seq: num(m.seq), kind: text(m.kind, 40), text: multiline(m.text, MAX_TEXT).text, agent: text(m.agent, 100), at: iso(m.created_at),
     })),
     memoryStates(task),

@@ -299,8 +299,8 @@ test("the queries use the existing indexes", async () => {
     ["history", TaskEvent.find(ids(t)).sort({ seq: -1 }), "task_1_seq_1"],
     ["jobs", NotificationJob.find(ids(t)).sort({ seq: -1 }), "task_1_seq_1"],
     ["runs", TestRun.find(ids(t)).sort({ created_at: -1, _id: -1 }), "task_1_created_at_-1"],
-    ["memory", TaskMemory.find(ids(t)).sort({ created_at: -1, _id: -1 }), "task_1_kind_1_created_at_-1"],
-    ["memory states", TaskMemory.find({ ...ids(t), seq: { $type: "number" } }).sort({ seq: -1 }), "task_1_kind_1_created_at_-1"],
+    ["memory", TaskMemory.find(ids(t)).sort({ seq: -1, _id: -1 }), "task_1_seq_1"],
+    ["memory states", TaskMemory.find({ ...ids(t), seq: { $type: "number" } }).sort({ seq: -1 }), "task_1_seq_1"],
     ["operations", Operation.find({ ...ids(t), status: { $in: ["failed", "pending"] } }).sort({ updated_at: -1 }), "project_1_status_1"],
   ]) {
     const text = await plan(q);
