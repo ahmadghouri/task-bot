@@ -27,6 +27,9 @@ function fresh(answer, at) {
   return answer;
 }
 
+// A PR of this branch from before the task was reopened.
+const isOld = (pr, task) => pr?.state === "CLOSED" || (pr?.state === "MERGED" && task.reopened_at && new Date(pr.mergedAt) < task.reopened_at);
+
 async function refresh(task, where) {
   if (task.status === "planning") return {};
   // The issue is read first: a merge closes it, and then the PR read after it is already merged.
@@ -34,7 +37,7 @@ async function refresh(task, where) {
   const isMerged = ["merged", "completed"].includes(task.status);
   const url = task.pr_url || where.prUrl;
   let pr = url && !isMerged ? fresh(await viewPr(url, where), where.pr_at) : null;
-  if (!task.pr_url && pr?.state === "CLOSED") pr = null; // an old PR of this branch, from before the task was reopened
+  if (!task.pr_url && isOld(pr, task)) pr = null;
 
   if (task.status === "cancelled") return whileCancelled(task, issue, pr, url, where);
   if (isMerged) return afterMerge(task, issue, where);
@@ -45,7 +48,7 @@ function prChanges(task, pr, url) {
   const set = {};
   if (!task.pr_url) set.pr_url = url;
   if (pr.state !== (task.pr_state || "OPEN")) set.pr_state = pr.state;
-  if (Boolean(pr.isDraft) !== Boolean(task.pr_draft)) set.pr_draft = Boolean(pr.isDraft);
+  if (!task.pr_url || Boolean(pr.isDraft) !== Boolean(task.pr_draft)) set.pr_draft = Boolean(pr.isDraft);
   const review = reviewOf(pr);
   if (review !== (task.review || "none")) set.review = review;
   const ci = ciOf(pr, task.ci);

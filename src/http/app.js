@@ -30,6 +30,7 @@ export function createApp(routes) {
       reply(req, res, { status: expected ? e.status : 500, body: { error: expected ? e.message : "internal" } });
     }
   });
+  server.maxConnections = 50; // each one may hold a body of a few MB before its signature is checked
   server.requestTimeout = 20_000;
   server.headersTimeout = 10_000;
   return server;

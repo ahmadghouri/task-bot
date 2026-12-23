@@ -35,7 +35,7 @@ async function setup(t, { status = "review", pr = {}, card = false, ...fields } 
   const task = await createTask(project, {
     title: `Login ${id}`, kind: "feat", status, branch, base: "main", issue: id, issue_url: `https://github.com/${repo}/issues/${id}`,
     started_at: new Date(Date.now() - 3600_000), checklist: ["one", "two"], pr_url: url, pr_draft: false, ...fields,
-    ...(card && { discord: { mode: "thread", thread_id: "T" + id, message_id: "M" + id } }),
+    ...(card && { discord: { mode: "thread", thread_id: "T" + id, message_id: "CARD" + id } }),
   });
   const x = {
     id, project, task, url, branch, repo,
@@ -43,7 +43,7 @@ async function setup(t, { status = "review", pr = {}, card = false, ...fields } 
     issue: (change) => edit((d) => Object.assign(d.issues.find((i) => i.number === id), change)),
     now: () => Task.findById(task._id).lean(),
     sent: () => read().discord.sent.filter((m) => m.embeds?.[0].title.includes(`#${id} `)),
-    edits: () => read().discord.edits.filter((m) => m.id === "M" + id),
+    edits: () => read().discord.edits.filter((m) => m.id === "CARD" + id),
     payload: (event, action, more = {}) => {
       const pull_request = { html_url: url, updated_at: "2026-01-01T00:00:00Z", head: { ref: branch, sha: "a".repeat(40), repo: { id } }, ...more.pull_request };
       const body = {
@@ -205,6 +205,26 @@ test("a PR opened by hand is linked, with the note the reports look for", async 
   assert.deepEqual([now.pr_url, now.pr_draft, now.status], [x.url, true, "in_progress"]);
   assert.equal((await TaskEvent.findOne({ task: x.task._id }).sort({ seq: -1 }).lean()).note, `PR ${x.url} (draft)`);
 });
+test("a ready PR opened by hand moves the task to review", async (t) => {
+  const x = await setup(t, { status: "in_progress", pr_url: undefined, pr_draft: undefined });
+  await (await x.hook("pull_request", "opened")).done();
+  const now = await x.now();
+  assert.deepEqual([now.pr_url, now.pr_draft, now.status], [x.url, false, "review"]);
+});
+test("a PR merged before the task was reopened does not finish it", async (t) => {
+  const x = await setup(t, { status: "in_progress", pr_url: undefined, reopened_at: new Date("2026-01-05T00:00:00Z"), pr: { state: "MERGED", mergedAt: "2026-01-02T00:00:00Z" } });
+  await (await x.hook("pull_request_review", "submitted")).done();
+  const now = await x.now();
+  assert.deepEqual([now.status, now.pr_url], ["in_progress", undefined]);
+});
+test("a card refused while the thread was archived is sent after the next message", async (t) => {
+  const x = await setup(t, { card: true });
+  const task = await transition(x.task, "in_progress");
+  await NotificationJob.updateOne({ task: task._id, seq: 0 }, { $set: { status: "failed" } });
+  await record(task, { notify: { embed: { title: `Task #${x.id} — note` } } });
+  assert.equal(await deliver(task._id, { force: true }), "done");
+  assert.deepEqual([x.sent().length, x.edits().length], [1, 1]);
+});
 test("reviews: the last opinion of each reviewer counts", async (t) => {
   const x = await setup(t, { card: true });
   const review = (login, state, day) => ({ author: { login }, state, submittedAt: `2026-01-0${day}T00:00:00Z` });
@@ -224,6 +244,9 @@ test("CI: only checks of the newest commit count", async (t) => {
   assert.deepEqual(await ci("check_run", "completed", a), ["pending", a]);
   x.pr({ statusCheckRollup: [check("lint", "SUCCESS"), check("test", "FAILURE"), check("test", "SUCCESS", "2026-01-02T00:00:00Z")] });
   assert.deepEqual(await ci("check_suite", "completed", a), ["passed", a], "a re-run replaces the failure");
+  const run = (id) => ({ workflowName: "CI", detailsUrl: `https://github.com/x/demo/actions/runs/${id}/job/1` });
+  x.pr({ statusCheckRollup: [{ ...check("test", "FAILURE"), ...run(1) }, { ...check("test", "SUCCESS", "2026-01-02T00:00:00Z"), ...run(2) }] });
+  assert.deepEqual(await ci("check_suite", "completed", a), ["failed", a], "push and pull_request runs are separate");
   x.pr({ headRefOid: b, statusCheckRollup: [] });
   assert.deepEqual(await ci("pull_request", "synchronize"), ["pending", b]);
   assert.deepEqual(await ci("check_suite", "completed", a), ["pending", b], "a late result for the old commit");
@@ -325,11 +348,14 @@ test("card deleted on Discord: messages go on, the card is not tried again", asy
   assert.equal(await NotificationJob.countDocuments({ task: task._id, status: "pending" }), 0);
   assert.deepEqual([x.sent().length, x.edits().length], [1, 0]);
 });
-test("first card: remembered, shows the state at sending time, catches up with changes made meanwhile", async (t) => {
+for (const order of ["before", "during", "after"]) test(`first card: remembered, shows the state at sending time, has a change made ${order} sending`, async (t) => {
   const x = await setup(t, { status: "in_progress", pr_url: undefined });
   await record(x.task, { notify: { card: true, content: "New development task", threadName: "ticket" } });
   await transition(await x.now(), "blocked");
-  const [sending] = await Promise.all([deliver(x.task._id, { force: true }), sleep(5).then(() => record(x.task, { set: { checklist_done: ["one"] } }))]);
+  const change = () => record(x.task, { set: { checklist_done: ["one"] } });
+  if (order === "before") await change();
+  const [sending] = await Promise.all([deliver(x.task._id, { force: true }), order === "during" && sleep(5).then(change)]);
+  if (order === "after") await change();
   assert.equal(sending, "done");
   await deliver(x.task._id, { force: true });
   assert.equal(field(x.sent()[0].embeds[0], "Status"), "⛔ Blocked");

@@ -106,13 +106,22 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - Daily/weekly English reports: do naye tools aur `npm run report`
 - Optional Discord bot, 7 commands, sirf ijazat wale users aur channels
 - `update_task` ab cancelled task ko chupke se nahi kholta; is ke liye `resume_task` reopen
+- Alag security review: 10 bugs, 9 theek (report mein merge ki sahi tareekh, haath se khola PR, CI ka ghalat pass, lambe text par atakna, folder paths). 10wan (Discord message kabhi do dafa) docs mein likha hai
 - Security: `.env` file mein likhe secrets bhi ab output se chhupte hain (pehle sirf PC ke environment wale)
 - **Ghalti jo hui aur theek ki:** banate waqt test ki kharabi se 3 dafa asli `gh` chala, sirf farzi repos (`x/demoN`) parhne ke liye. Kuch likha nahi gaya. Ab wo test asli GitHub tak pohanch hi nahi sakta
-- Tests: 232 pass, nakli GitHub/Discord par
+- Tests: 240, nakli GitHub/Discord par. Aakhri full run mein 238 mein se 237 pass: ek test ki apni ghalti thi (nakli message ids takra rahi thin), theek kar ke us ki file dobara 2 dafa chalayi, 26/26 pass
 - **Verify nahi hua:** asli GitHub webhook, asli Discord card edit, asli Discord bot login
+
+### v2.5 — Phase 5: agent memory aur handover
+- 7 naye tools: `get_project_context`, `find_existing_task`, `get_task_context`, `save_task_memory`, `create_subtask`, `report_blocker`, `report_tests`
+- Doosra agent (Claude, Codex, Cursor) task wahin se utha sakta hai: requirements, faisle, plan, blocker, agla kadam
+- Memory mein secrets chhupa diye jate hain; purani memory badalti nahi, sirf nayi judti hai
+- Subtasks aur dependencies (`parent`, `depends_on`)
+- Agent ka bataya hua test result alag likha jata hai aur kabhi "pass" nahi gina jata; ginti sirf bot ke chalaye checks ki
+- Tests: 262/262 pass, nakli GitHub/Discord par
+- **Verify nahi hua:** asli Claude se Codex/Cursor ko handover
 
 ### Baqi kaam (pending)
 - [ ] Asli GitHub/Discord par test (ijazat aur webhook URL chahiye)
-- [ ] Phase 5: agent memory, handover
 - [ ] Phase 6: dashboard
 - [ ] Phase 7: multi-agent

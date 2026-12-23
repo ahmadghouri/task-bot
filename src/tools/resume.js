@@ -6,6 +6,7 @@ import { ghRetry, git } from "../exec.js";
 import { findConflicts } from "../git/conflicts.js";
 import { hasOwnWorktree, listWorktrees, samePath } from "../git/worktrees.js";
 import { findPr, issueBody } from "../github.js";
+import { takeOver } from "../memory/take-over.js";
 import { assertClean, baseBranch, currentBranch } from "../repo.js";
 import { findByBranch, findById } from "../repositories/tasks.js";
 import { openProject } from "../services/projects.js";
@@ -120,6 +121,8 @@ export async function handler({ project_dir, branch: wanted, reopen, checkout_he
     if (warning) notes.push(warning);
   }
 
+  const memory = task.active && task.status !== "planning" ? await takeOver(repo, task, meta) : [];
+
   const body = task.issue ? await issueBody(repo.root, task.issue) : { ok: true, out: "" };
   const left = body.ok ? [...body.out.matchAll(/^\s*[-*] \[ \]\s*(.+?)\s*$/gm)].map((m) => `  ☐ ${m[1]}`) : ["  (checklist parhi nahi ja saki)"];
   const changes = (await git(place, "status", "--porcelain")).out;
@@ -133,6 +136,7 @@ export async function handler({ project_dir, branch: wanted, reopen, checkout_he
     `- Shuru hua: ${since.toISOString()} (ab tak: ${humanDuration(Date.now() - since)})`,
     `- Uncommitted changes: ${changes ? "HAAN:\n" + changes : "nahi"}`,
     ...notes.map((n) => `- Note: ${n}`),
+    ...memory,
     `\n👉 ${nextStep(task, left)}`,
   ].join("\n");
 }

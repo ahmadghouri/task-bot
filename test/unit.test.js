@@ -24,6 +24,11 @@ test("redact hides secrets that are only in the .env file", (t) => {
 test("redact leaves normal text alone", () => {
   for (const s of ["Fix token: refresh flow", "Password reset page banao", "https://github.com/x/demo/pull/5", "`feat/1-token-refresh`"]) assert.equal(redact(s), s);
 });
+test("redact stays fast on long hyphenated text", () => {
+  const began = Date.now();
+  for (const s of ["token-".repeat(3400), "a-".repeat(10_000), "x".repeat(20_000)]) redact(s);
+  assert.ok(Date.now() - began < 3000, `${Date.now() - began} ms`);
+});
 test("redact covers nested payloads", () => assert.deepEqual(redact({ a: [{ b: "TOKEN=abcdef" }], n: 1 }), { a: [{ b: "TOKEN=[REDACTED]" }], n: 1 }));
 
 test("slug always has text", () => {

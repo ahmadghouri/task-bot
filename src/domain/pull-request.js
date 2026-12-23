@@ -16,13 +16,16 @@ export function reviewOf({ reviewDecision, reviews = [] }) {
 
 const result = (c) => (c.status && c.status !== "COMPLETED" ? "PENDING" : c.conclusion || c.state || "PENDING");
 
-// Always about the current head commit. A check that ran again counts once, with its last run.
+// The same workflow can run twice for one commit (push and pull_request); a pass of one must not hide a failure of the other.
+const runId = (c) => c.detailsUrl?.match(/\/actions\/runs\/(\d+)/)?.[1] ?? "";
+
+// Always about the current head commit. A check that ran again in the same run counts once, with its last result.
 export function ciOf({ headRefOid: sha, statusCheckRollup: checks }, previous) {
   if (!sha) return previous;
   if (!checks?.length) return previous && previous.sha !== sha ? { state: "pending", sha } : previous;
   const latest = new Map();
   for (const c of checks) {
-    const key = `${c.workflowName || ""}/${c.name || c.context}`;
+    const key = `${c.workflowName || ""}/${c.name || c.context}/${runId(c)}`;
     const other = latest.get(key);
     if (!other || new Date(c.startedAt || 0) >= new Date(other.startedAt || 0)) latest.set(key, c);
   }

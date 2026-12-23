@@ -1,7 +1,8 @@
 import { fileSettings } from "./env.js";
 
 // Removes likely secrets before text leaves this PC (GitHub, Discord) or reaches the agent.
-const NAME = "[\\w-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)[\\w-]*";
+// The lengths are bounded: with "*" a long hyphenated line takes seconds.
+const NAME = "[\\w-]{0,60}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)[\\w-]{0,60}";
 const HIDDEN = "[REDACTED]";
 const RULES = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, HIDDEN],

@@ -112,4 +112,4 @@ Discord par task ka pehla card khud badalta rehta hai: status, checklist ke tick
 | `202` lekin kuch nahi hota | Repo ya branch bot ke record mein nahi, ya wo event kaam ka nahi |
 | Timeout / connection error | Server ya tunnel band |
 
-**Had:** server ya tunnel band ho to GitHub event khud dobara nahi bhejta. 3 din ke andar Recent Deliveries → **Redeliver** daba do, ya koi bhi bot tool chalao: khule PRs ki halat wahin theek ho jati hai. Repo ka naam badle to webhook tab tak kaam nahi karega jab tak clone ka `origin` bhi naya na ho.
+**Had:** server ya tunnel band ho to GitHub event khud dobara nahi bhejta. 3 din ke andar Recent Deliveries → **Redeliver** daba do, ya koi bhi bot tool chalao: khule PRs ki halat wahin theek ho jati hai. Repo ka naam badle to webhook tab tak kaam nahi karega jab tak clone ka `origin` bhi naya na ho. SSH ka apna naam (`git@github-work:...`) use karne wale clone ke webhooks bhi nahi pehchane jate; `origin` mein `github.com` likhein.
