@@ -1,0 +1,97 @@
+import { gh, ghRetry, withBodyFile } from "./exec.js";
+import { BotError } from "./errors.js";
+import { titleKey } from "./util.js";
+
+const LABEL_COLORS = {
+  bug: "d73a4a", enhancement: "a2eeef", documentation: "0075ca",
+  chore: "cfd3d7", refactor: "c5def5",
+  "high priority": "b60205", "medium priority": "fbca04", "low priority": "0e8a16",
+};
+
+export async function applyLabels(root, issue, labels) {
+  const applied = [];
+  for (const name of labels) {
+    await gh(root, "label", "create", name, "--color", LABEL_COLORS[name] || "1d76db"); // fails when it exists
+    const r = await ghRetry(root, "issue", "edit", String(issue), "--add-label", name);
+    if (r.ok) applied.push(name);
+  }
+  return applied;
+}
+
+const PAGE = 200;
+
+// A failed lookup must stop the task: treating it as "not found" creates duplicates.
+export async function findOpenIssue(root, title) {
+  const list = async (...extra) => {
+    const r = await ghRetry(root, "issue", "list", "--state", "open", "--limit", String(PAGE), "--json", "number,title,url", ...extra);
+    try {
+      if (r.ok) return JSON.parse(r.out || "[]");
+    } catch {}
+    throw new BotError("GITHUB_SEARCH_FAILED", "GitHub par duplicate check nahi ho saka, is liye issue nahi banaya. Dobara try karo.\n" + r.out);
+  };
+  const same = (i) => titleKey(i.title) === titleKey(title);
+  const recent = await list(); // unlike search, this is never behind
+  const hit = recent.find(same);
+  if (hit || recent.length < PAGE) return hit;
+  return (await list("--search", `${title.replace(/["\\:]/g, " ")} in:title`)).find(same);
+}
+
+export async function createIssue(root, title, body) {
+  const r = await withBodyFile(body, (f) => gh(root, "issue", "create", "--title", title, "--body-file", f));
+  if (!r.ok) throw new BotError("ISSUE_CREATE_FAILED", "Issue nahi bana:\n" + r.out);
+  const url = r.out.split(/\s+/).pop();
+  const number = Number(url.match(/\/(\d+)$/)?.[1]);
+  if (!number) throw new BotError("ISSUE_CREATE_FAILED", "Issue number nahi mila: " + r.out);
+  return { number, url };
+}
+
+export const issueBody = (root, issue) => ghRetry(root, "issue", "view", String(issue), "--json", "body", "-q", ".body");
+export const editIssueBody = (root, issue, body) =>
+  withBodyFile(body, (f) => ghRetry(root, "issue", "edit", String(issue), "--body-file", f));
+export const commentIssue = (root, issue, body) =>
+  withBodyFile(body, (f) => gh(root, "issue", "comment", String(issue), "--body-file", f));
+
+const START = "<!-- task-bot:start -->";
+const END = "<!-- task-bot:end -->";
+
+// The bot only ever writes between its own markers. Text written by people stays as it is.
+export function mergeIssueBody(existing, { description, checklist, branch, agent }) {
+  const a = existing.indexOf(START);
+  const b = existing.indexOf(END);
+  const human = (a >= 0 && b > a ? existing.slice(0, a) + existing.slice(b + END.length) : existing).trimEnd();
+  const parts = [];
+  if (!human.includes(description.trim())) parts.push(description.trim());
+  const todo = checklist.filter((c) => !human.includes(c));
+  if (todo.length) parts.push("## Acceptance criteria\n" + todo.map((c) => `- [ ] ${c}`).join("\n"));
+  if (branch) parts.push(`## Branch\n\`${branch}\``, `**Assigned agent:** ${agent}`);
+  return `${human ? human + "\n\n" : ""}${START}\n${parts.join("\n\n")}\n${END}`;
+}
+
+// Ticks at most one line per item; an item that fits several lines is left for the agent to spell out.
+export function tickItems(body, items) {
+  const lines = body.split("\n");
+  const ticked = [];
+  const unmatched = [];
+  const label = (l) => titleKey(l.replace(/^\s*[-*] \[[ xX]\]\s*/, ""));
+  for (const item of items) {
+    const key = titleKey(item);
+    if (!key) continue;
+    const open = lines.flatMap((l, i) => (/^\s*[-*] \[ \]/.test(l) ? [i] : []));
+    const exact = open.filter((i) => label(lines[i]) === key);
+    const close = (l) => l && (l.includes(key) || key.includes(l));
+    const hits = exact.length ? exact.slice(0, 1) : open.filter((i) => close(label(lines[i])));
+    if (hits.length === 1) {
+      lines[hits[0]] = lines[hits[0]].replace("[ ]", "[x]");
+      ticked.push(item);
+    } else unmatched.push(item);
+  }
+  return { body: lines.join("\n"), ticked, unmatched };
+}
+
+export async function findPr(root, branch, state = "open") {
+  const r = await ghRetry(root, "pr", "list", "--head", branch, "--state", state, "--json", "url,isDraft,state");
+  try {
+    if (r.ok) return JSON.parse(r.out || "[]")[0];
+  } catch {}
+  throw new BotError("PR_LOOKUP_FAILED", "PR check nahi ho saka. Dobara try karo.\n" + r.out);
+}

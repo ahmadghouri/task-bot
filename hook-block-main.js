@@ -1,71 +1,54 @@
-// PreToolUse hook: main/master branch ki hifazat
-// 1) File edits (Edit/Write/...) main par block
-// 2) Shell commands (Bash/PowerShell): main par git commit/push/merge, sed -i,
-//    redirects, rm/mv waghaira block — aur kisi bhi branch se main par explicit push block
+// Claude Code PreToolUse hook. Exit 2 blocks the tool call and shows the reason to the agent.
+// The rules are in src/guard.js.
 import { execFileSync } from "node:child_process";
-import path from "node:path";
 import fs from "node:fs";
+import path from "node:path";
+import { check } from "./src/guard.js";
+import { mainRootOf, projectConfig } from "./src/repo.js";
 
-function getBranch(dir) {
-  try {
-    return execFileSync("git", ["-C", dir, "rev-parse", "--abbrev-ref", "HEAD"], {
-      windowsHide: true, stdio: ["ignore", "pipe", "ignore"],
-    }).toString().trim();
-  } catch {
-    return null; // git repo nahi
+const git = (dir, ...args) =>
+  execFileSync("git", ["-C", dir, ...args], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+
+const seen = new Map();
+function inspect(target) {
+  let dir = target;
+  while (!(fs.existsSync(dir) && fs.statSync(dir).isDirectory())) {
+    const up = path.dirname(dir);
+    if (up === dir) return null;
+    dir = up;
   }
+  if (!seen.has(dir)) seen.set(dir, inspectDir(dir));
+  return seen.get(dir);
 }
 
-function block(msg) {
-  console.error("BLOCKED: " + msg);
-  process.exit(2); // 2 = block, message Claude ko wapas jata hai
-}
-
-let input = "";
-process.stdin.on("data", (d) => (input += d));
-process.stdin.on("end", () => {
+function inspectDir(dir) {
+  let root, common, branch;
   try {
-    const j = JSON.parse(input);
-    const tool = j.tool_name || "";
-
-    // ---- Shell commands ----
-    if (tool === "Bash" || tool === "PowerShell") {
-      const cmd = j.tool_input?.command || "";
-      const dir = j.cwd;
-      if (!dir || !fs.existsSync(dir)) process.exit(0);
-      const branch = getBranch(dir);
-      if (!branch) process.exit(0);
-
-      // Kisi bhi branch se main/master par explicit push
-      if (/\bgit\b[^\n]*\bpush\b[^\n]*\b(origin|upstream)\b[^\n]*\b(main|master)\b/.test(cmd))
-        block("Remote main/master par direct push mana hai. finish_task se PR banao.");
-
-      if (branch === "main" || branch === "master") {
-        if (/\bgit\s+(commit|push|merge|rebase|cherry-pick|am)\b/.test(cmd))
-          block(`'${branch}' par git ${RegExp.$1 || "write"} mana hai. Pehle start_task chalao — wo feature branch bana dega.`);
-        if (/\bsed\s+(-\w*\s+)*-i\b/.test(cmd) || /\btee\s+(?!\/dev\/)/.test(cmd) ||
-            /(^|[^0-9&>])>(?!\s*(\/dev\/null|&))/.test(cmd) ||
-            /\b(rm|mv|cp|del|ri|move|copy)\s/.test(cmd))
-          block(`'${branch}' par shell se file changes mana hain. Pehle start_task chalao.`);
-      }
-      process.exit(0);
-    }
-
-    // ---- File edits ----
-    const file = j.tool_input?.file_path || j.tool_input?.notebook_path;
-    const dir = file ? path.dirname(path.resolve(file)) : j.cwd;
-    if (!dir || !fs.existsSync(dir)) process.exit(0);
-    const branch = getBranch(dir);
-    if (!branch) process.exit(0);
-
-    if (branch === "main" || branch === "master") {
-      block(
-        `'${branch}' branch par direct edit mana hai. ` +
-        `Pehle task-bot ka start_task tool chalao — wo issue banayega aur feature branch par checkout karega.`
-      );
-    }
-    process.exit(0);
+    [root, common, branch] = git(dir, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir", "--abbrev-ref", "HEAD").split(/\r?\n/);
   } catch {
-    process.exit(0);
+    return null; // not a repo, or a repo without commits yet
+  }
+  const protectedBranches = new Set(["main", "master"]);
+  try {
+    protectedBranches.add(git(dir, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, ""));
+  } catch {}
+  const cfg = projectConfig({ root, mainRoot: mainRootOf(root, common) });
+  for (const b of [cfg.base_branch, ...(cfg.protected_branches || [])]) if (b) protectedBranches.add(b);
+  return { branch, protectedBranches };
+}
+
+let raw = "";
+process.stdin.on("data", (d) => (raw += d));
+process.stdin.on("end", () => {
+  let reason;
+  try {
+    const j = JSON.parse(raw);
+    reason = check({ tool: j.tool_name, input: j.tool_input, cwd: j.cwd || process.cwd() }, inspect);
+  } catch (e) {
+    reason = `Guard check nahi kar saka (${e.message}).`; // never let an unchecked call through
+  }
+  if (reason) {
+    console.error("BLOCKED: " + reason);
+    process.exit(2);
   }
 });
