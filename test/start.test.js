@@ -8,7 +8,7 @@ describe("start", { concurrency: 2 }, () => {
 test("all tools are registered, finish_task with its old inputs", async (t) => {
   const { client } = await makeRepo(t).server();
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((x) => x.name).sort(), ["cleanup_task", "finish_task", "get_daily_report", "get_weekly_report", "resume_task", "run_task_checks", "setup_project", "start_task", "task_status", "update_task"]);
+  assert.deepEqual(tools.map((x) => x.name).sort(), ["claim_task", "cleanup_task", "finish_task", "get_daily_report", "get_weekly_report", "release_task", "resume_task", "run_task_checks", "setup_project", "start_task", "task_status", "update_task"]);
   assert.deepEqual(Object.keys(tools.find((x) => x.name === "finish_task").inputSchema.properties).sort(), ["draft", "project_dir", "summary", "test_command"]);
 });
 test("start creates issue, branch and ticket", async (t) => {

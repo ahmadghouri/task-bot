@@ -1,6 +1,6 @@
 import { KIND_NAMES } from "../domain/kinds.js";
 import { STATUSES } from "../domain/status.js";
-import { define, lease, project, Schema } from "./shared.js";
+import { define, lease, ObjectId, project, Schema } from "./shared.js";
 
 const whenActive = (extra) => ({ unique: true, partialFilterExpression: { active: true, ...extra } });
 
@@ -16,6 +16,8 @@ export const Task = define("Task", "tasks", {
   priority: { type: String, enum: ["low", "medium", "high"], default: "medium" },
   labels: [String],
   agent: { type: String, default: "AI agent", maxlength: 100 },
+  parent: { type: ObjectId, ref: "Task" }, // set on a subtask
+  depends_on: { type: [{ type: ObjectId, ref: "Task" }], default: undefined },
   status: { type: String, enum: STATUSES, required: true },
   active: { type: Boolean, required: true }, // follows status; the unique indexes need it
   version: { type: Number, default: 0 }, // +1 on every change, orders events and notifications
@@ -40,7 +42,7 @@ export const Task = define("Task", "tasks", {
   merged_at: Date,
   completed_at: Date,
   import_key: String,
-  leases: { finish: lease, deliver: lease },
+  leases: { finish: lease, deliver: lease, work: lease }, // work = the agent that has the task (services/claims.js)
 }, [
   [{ project: 1, number: 1 }, { unique: true }],
   [{ project: 1, title_key: 1 }, whenActive()],
@@ -50,4 +52,5 @@ export const Task = define("Task", "tasks", {
   [{ project: 1, active: -1, updated_at: -1 }],
   [{ project: 1, branch: 1, created_at: -1 }, { name: "branch_history" }],
   [{ status: 1, "leases.finish.until": 1 }],
+  [{ "leases.work.owner": 1 }, { sparse: true }],
 ]);

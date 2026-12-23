@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { z } from "zod";
 import { KIND_NAMES } from "../domain/kinds.js";
+import { isOpen } from "../domain/ready.js";
 import { BotError } from "../errors.js";
 import { ghRetry, git } from "../exec.js";
 import { findConflicts } from "../git/conflicts.js";
@@ -8,6 +9,7 @@ import { hasOwnWorktree, listWorktrees, samePath } from "../git/worktrees.js";
 import { findPr, issueBody } from "../github.js";
 import { assertClean, baseBranch, currentBranch } from "../repo.js";
 import { findByBranch, findById } from "../repositories/tasks.js";
+import { checkClaim, claimLimit, claimTask } from "../services/claims.js";
 import { openProject } from "../services/projects.js";
 import { createTask, record, transition } from "../services/tasks.js";
 import { syncMerged } from "../sync.js";
@@ -23,6 +25,7 @@ export const config = {
     branch: z.string().optional().describe("Task wali branch (na do to current branch)"),
     reopen: z.boolean().default(false).describe("Cancelled task dobara kholo. Sirf jab user ne kaha ho"),
     checkout_here: z.boolean().default(false).describe("Task ka apna worktree folder ghayab ho to branch isi folder mein checkout karo"),
+    takeover: z.boolean().default(false).describe("Task doosre agent ke paas ho (CLAIMED) to us se le lo. Sirf jab user ne saaf kaha ho (only when the user explicitly said so)"),
   },
 };
 
@@ -94,12 +97,15 @@ const nextStep = (task, left) => ({
   review: `PR review mein hai: ${task.pr_url}`,
 }[task.status] || `Is branch par kaam jari rakho.${task.pr_url ? ` Draft PR: ${task.pr_url}` : ""}${left.length ? ` Bachi hui checklist:\n${left.join("\n")}` : ""}\nStep complete ho to update_task, sab mukammal ho to finish_task.`);
 
-export async function handler({ project_dir, branch: wanted, reopen, checkout_here }, meta) {
+export async function handler({ project_dir, branch: wanted, reopen, checkout_here, takeover }, meta) {
   const ctx = await openProject(project_dir, meta);
   const { repo, project } = ctx;
   const head = await currentBranch(repo);
   const branch = wanted || head;
   const known = await findByBranch(project._id, branch);
+  const claim = { limit: claimLimit(repo), takeover, client: meta.client };
+  // Asked before any folder changes branch; the claim itself is taken below.
+  const previous = isOpen(known) && (await checkClaim(known, meta.session, claim));
   const place = await locate(repo, branch, head, known, checkout_here);
   const elsewhere = !samePath(place, repo.root);
   const { _id } = known || (await rebuild(ctx, branch, place));
@@ -114,7 +120,9 @@ export async function handler({ project_dir, branch: wanted, reopen, checkout_he
       inc: { reopened: 1 },
       note: "Dobara khola gaya",
     });
-  if (task.active && task.status !== "planning") {
+  if (isOpen(task)) {
+    task = await claimTask(_id, meta.session, claim);
+    if (previous) notes.push("task doosre agent se le liya (history mein likha hai). User se kaho ke purana agent is par kaam na kare: us ka session band kar de");
     if (!task.worktree || !samePath(task.worktree, place)) task = await record(task, { set: { worktree: place }, note: `Kaam ka folder: ${place}` });
     const warning = task.base && (await conflictNote(place, task));
     if (warning) notes.push(warning);

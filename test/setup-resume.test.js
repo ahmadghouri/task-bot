@@ -51,7 +51,9 @@ test("husky-style hooks and an existing AGENTS.md are left alone, and said so", 
 });
 test("resume after restart, from another branch, and with a lost record", async (t) => {
   const x = makeRepo(t);
-  await (await x.server()).start();
+  const first = await x.server();
+  await first.start();
+  await first.client.close();
   git(x.dir, "switch", "-q", "main");
   const s = await x.server();
   const r = await s.call("resume_task", { branch: "feat/1-add-login" });
