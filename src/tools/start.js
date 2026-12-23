@@ -101,25 +101,8 @@ async function checkout(repo, { issue, branch, base }, separate) {
   return root;
 }
 
-const startedCard = (task, projectName) => ({
-  content: "New development task",
-  threadName: `#${task.issue} ${task.title}`,
-  embed: {
-    title: `#${task.issue} ${task.title}`,
-    description: task.description.slice(0, 350),
-    color: 0xe67e22,
-    fields: [
-      { name: "Project", value: projectName, inline: true },
-      { name: "Agent", value: task.agent, inline: true },
-      { name: "Priority", value: task.priority[0].toUpperCase() + task.priority.slice(1), inline: true },
-      { name: "Type", value: KINDS[task.kind].display, inline: true },
-      { name: "Branch", value: "`" + task.branch + "`", inline: false },
-      { name: "Status", value: "🟠 In Progress", inline: true },
-      { name: "Started", value: new Date().toLocaleString(), inline: true },
-      { name: "Issue", value: task.issue_url, inline: false },
-    ],
-  },
-});
+// The card itself is built when the message is sent.
+const ticket = (task) => ({ card: true, content: "New development task", threadName: `#${task.issue} ${task.title}` });
 
 export async function handler(input, meta) {
   const ctx = await openProject(input.project_dir, meta);
@@ -145,7 +128,7 @@ export async function handler(input, meta) {
     const edited = old.ok && (await editIssueBody(root, task.issue, mergeIssueBody(old.out, task)));
     if (!edited?.ok) notes.push("issue mein branch ka naam nahi likha ja saka");
 
-    await transition(task, "in_progress", { set: { started_at: new Date(), worktree: place }, notify: startedCard(task, ctx.project.name) });
+    await transition(task, "in_progress", { set: { started_at: new Date(), worktree: place }, notify: ticket(task) });
     const discord = await deliver(task._id, { force: true, wait: 10_000 });
 
     return [

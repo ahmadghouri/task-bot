@@ -1,16 +1,20 @@
 {
   "name": "task-bot",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Development Workflow MCP Server - GitHub issues/branches/PRs + Discord tickets",
   "main": "index.js",
   "scripts": {
     "test": "node test/run.mjs",
-    "migrate": "node scripts/migrate.js"
+    "server": "node server.js",
+    "migrate": "node scripts/migrate.js",
+    "report": "node scripts/report.js",
+    "discord-bot": "node discord-bot.js"
   },
   "keywords": [],
   "type": "module",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "discord.js": "^14.29.0",
     "mongoose": "^9.13.6",
     "zod": "^4.6.7"
   }

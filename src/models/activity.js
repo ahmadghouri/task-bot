@@ -5,7 +5,7 @@ import { APPEND_ONLY, define, lease, Mixed, ObjectId, project, task } from "./sh
 export const TaskEvent = define("TaskEvent", "task_events", {
   project, task,
   seq: { type: Number, required: true },
-  type: { type: String, enum: ["created", "status", "progress", "linked", "imported", "cleanup"], required: true },
+  type: { type: String, enum: ["created", "status", "progress", "linked", "imported", "cleanup", "github"], required: true },
   from: { type: String, enum: STATUSES },
   to: { type: String, enum: STATUSES },
   note: { type: String, maxlength: 5000 },
@@ -14,7 +14,9 @@ export const TaskEvent = define("TaskEvent", "task_events", {
 export const NotificationJob = define("NotificationJob", "notification_jobs", {
   project, task,
   seq: { type: Number, required: true },
-  payload: { type: Mixed, required: true }, // already redacted
+  kind: { type: String, enum: ["message", "card"], default: "message" },
+  payload: { type: Mixed, required() { return this.kind !== "card"; } }, // already redacted; a card is built when it is sent
+  card_version: Number, // task version the card must show
   status: { type: String, enum: ["pending", "sent", "failed"], default: "pending" },
   attempts: { type: Number, default: 0 },
   next_attempt_at: { type: Date, default: Date.now },
@@ -46,7 +48,7 @@ export const TestRun = define("TestRun", "test_runs", {
   duration_ms: { type: Number, required: true, min: 0 },
   tests_passed: Number, // only when the reporter is recognised
   tests_failed: Number,
-}, [[{ task: 1, created_at: -1 }]], APPEND_ONLY);
+}, [[{ task: 1, created_at: -1 }], [{ project: 1, created_at: -1 }]], APPEND_ONLY);
 
 export const AuditLog = define("AuditLog", "audit_logs", {
   action: { type: String, required: true },
@@ -55,6 +57,7 @@ export const AuditLog = define("AuditLog", "audit_logs", {
   project: { type: ObjectId, ref: "Project" },
   task: { type: ObjectId, ref: "Task" },
   session: String,
+  actor: String, // who asked, when it was not an agent: "discord:<user id>"
   duration_ms: Number,
 }, [[{ project: 1, created_at: -1 }]], APPEND_ONLY);
 

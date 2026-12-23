@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BotError } from "../errors.js";
-import { commentIssue, editIssueBody, issueBody, tickItems } from "../github.js";
+import { commentIssue, doneItems, editIssueBody, issueBody, tickItems } from "../github.js";
 import { redact } from "../redact.js";
 import { currentBranch } from "../repo.js";
 import { findByBranch } from "../repositories/tasks.js";
@@ -29,7 +29,10 @@ export async function handler({ project_dir, ...input }, meta) {
   if (!task) throw new BotError("NO_TASK", `Branch '${branch}' ka koi task nahi. start_task chalao (ya resume_task agar task pehle se hai).`);
   meta.task = task._id;
 
+  if (status && task.status === "cancelled") throw new BotError("TASK_NOT_OPEN", `Task TB-${task.number} cancelled hai. User kahe to resume_task ko reopen: true ke saath chalao.`);
+
   let ticked = [];
+  let done_items;
   let problem = "";
   if (completed_items.length) {
     const body = await issueBody(repo.root, task.issue);
@@ -37,14 +40,17 @@ export async function handler({ project_dir, ...input }, meta) {
     else {
       const r = tickItems(body.out, completed_items);
       const saved = r.ticked.length ? await editIssueBody(repo.root, task.issue, r.body) : { ok: true };
-      if (saved.ok) ticked = r.ticked;
-      else problem = "issue save nahi hua";
+      if (saved.ok) {
+        ticked = r.ticked;
+        done_items = doneItems(r.body, task.checklist || []);
+      } else problem = "issue save nahi hua";
       if (r.unmatched.length) problem = `checklist mein saaf match nahi mila: ${r.unmatched.join(", ")}`;
     }
   }
 
   const done = ticked.map((t) => `✅ ${t}`).join("\n");
   const change = {
+    ...(done_items && { set: { checklist_done: done_items } }),
     note: note + (done ? "\n" + done : ""),
     notify: {
       embed: {
