@@ -46,7 +46,7 @@ export const TestRun = define("TestRun", "test_runs", {
   duration_ms: { type: Number, required: true, min: 0 },
   tests_passed: Number, // only when the reporter is recognised
   tests_failed: Number,
-}, [[{ task: 1, created_at: -1 }]], APPEND_ONLY);
+}, [[{ task: 1, created_at: -1 }], [{ project: 1, created_at: -1 }]], APPEND_ONLY);
 
 export const AuditLog = define("AuditLog", "audit_logs", {
   action: { type: String, required: true },
@@ -55,6 +55,7 @@ export const AuditLog = define("AuditLog", "audit_logs", {
   project: { type: ObjectId, ref: "Project" },
   task: { type: ObjectId, ref: "Task" },
   session: String,
+  actor: String, // who asked, when it was not an agent: "discord:<user id>"
   duration_ms: Number,
 }, [[{ project: 1, created_at: -1 }]], APPEND_ONLY);
 
