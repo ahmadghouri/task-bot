@@ -100,6 +100,19 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - **Kamzori:** pehli test command agent `setup_project` se set kar sakta hai, is liye `.taskbot.json` ek dafa khud dekhein
 - Tests: 188 pass, nakli GitHub/Discord par
 
+### v2.4 — Phase 4: webhooks, Discord sync, reports
+- GitHub webhooks (`npm run server`): signature check, duplicate event rad, PR merge/review/CI/issue se task khud update
+- Discord ka pehla card live: status, checklist, tests, PR, review, CI, duration
+- Daily/weekly English reports: do naye tools aur `npm run report`
+- Optional Discord bot, 7 commands, sirf ijazat wale users aur channels
+- `update_task` ab cancelled task ko chupke se nahi kholta; is ke liye `resume_task` reopen
+- Security: `.env` file mein likhe secrets bhi ab output se chhupte hain (pehle sirf PC ke environment wale)
+- **Ghalti jo hui aur theek ki:** banate waqt test ki kharabi se 3 dafa asli `gh` chala, sirf farzi repos (`x/demoN`) parhne ke liye. Kuch likha nahi gaya. Ab wo test asli GitHub tak pohanch hi nahi sakta
+- Tests: 232 pass, nakli GitHub/Discord par
+- **Verify nahi hua:** asli GitHub webhook, asli Discord card edit, asli Discord bot login
+
 ### Baqi kaam (pending)
 - [ ] Asli GitHub/Discord par test (ijazat aur webhook URL chahiye)
-- [ ] Phase 4: webhooks, Discord sync, reports
+- [ ] Phase 5: agent memory, handover
+- [ ] Phase 6: dashboard
+- [ ] Phase 7: multi-agent

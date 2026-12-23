@@ -5,7 +5,7 @@ Phase 3 se 7 lagataar: har phase test aur local commit ke baad agla. Push, merge
 - [x] **Phase 1** Audit, critical fixes, tests
 - [x] **Phase 2** MongoDB, task states, duplicate rokna, recovery
 - [x] **Phase 3** Worktrees, quality gates (lint, typecheck, test, build), merge conflicts, cleanup
-- [ ] **Phase 4** GitHub webhooks (`webhook_events`), Discord ticket sync, daily/weekly reports, Discord commands
+- [x] **Phase 4** GitHub webhooks, live Discord card, daily/weekly reports, Discord commands
 - [ ] **Phase 5** Agent memory (`task_memory`), Claude/Codex/Cursor handover, baqi MCP tools
 - [ ] **Phase 6** Admin dashboard (neeche ke rules), `users` aur permissions
 - [ ] **Phase 7** Multi-agent orchestration, remote agents (optional)
