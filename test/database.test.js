@@ -23,7 +23,7 @@ before(db);
 
 describe("database", { concurrency: 2 }, () => {
 test("all required collections exist with their indexes", async () => {
-  const names = ["agent_sessions", "audit_logs", "notification_jobs", "operations", "projects", "task_events", "task_memory", "tasks", "test_runs", "users", "webhook_events"];
+  const names = ["agent_sessions", "audit_logs", "dashboard_sessions", "notification_jobs", "operations", "projects", "task_events", "task_memory", "tasks", "test_runs", "users", "webhook_events"];
   assert.deepEqual(models.map((m) => m.collection.name).sort(), names);
   for (const m of models) assert.equal((await m.collection.indexes()).length, m.schema.indexes().length + 1, m.modelName);
 });
