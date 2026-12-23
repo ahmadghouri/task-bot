@@ -3,6 +3,7 @@ import { before, test } from "node:test";
 import mongoose from "mongoose";
 import { AuditLog, NotificationJob, Operation, WebhookEvent } from "../src/models/index.js";
 import { listFailedCalls, listFailedOperations, listFailedWebhookEvents, listFailureCodes, listNotificationProblems } from "../src/dashboard/data/errors.js";
+import { routes } from "../src/dashboard/routes/errors.js";
 import { db } from "./support/harness.mjs";
 import { addCalls, addTask, newProject } from "./support/history.mjs";
 
@@ -165,4 +166,29 @@ test("every query uses an index", async () => {
   assert.deepEqual(used.slice(0, 3), ["project_1_status_1", "status_1_next_attempt_at_1", "project_1_created_at_-1"]);
   assert.match(used[3], /^status_1_/); // the second field differs between branches
   assert.ok(found.every((e) => !JSON.stringify(e.queryPlanner.winningPlan).includes("COLLSCAN")));
+});
+
+test("routes: roles, typed params, and isOwner only from the session", async () => {
+  const { p, t } = await setup();
+  await addOp(t, "failed", 5);
+  await addJob(t, 1, "failed", 5);
+  await addCalls(p, "codex", `r-${p._id}`, [[ago(5), false]]);
+  await WebhookEvent.collection.insertOne({ delivery_id: `d-${++n}`, event: "issues", status: "failed", created_at: ago(1) });
+  assert.deepEqual(routes.map((r) => [r.method, r.path.replace("/api/errors/", ""), r.role]), [
+    ["GET", "operations", "viewer"], ["GET", "notifications", "viewer"], ["GET", "codes", "viewer"], ["GET", "calls", "viewer"], ["GET", "webhooks", "owner"],
+  ]);
+  const call = (name, role, params) => routes.find((r) => r.path === `/api/errors/${name}`).handler({ ...see(p), actor: { id: "x", role } }, params);
+  for (const name of ["operations", "notifications", "codes", "calls"]) {
+    const r = await call(name, "viewer", { page: 1, pageSize: 5, project: String(p._id) });
+    assert.deepEqual([r.total, r.pageSize], [1, 5], name);
+    await assert.rejects(call(name, "viewer", { isOwner: true }), { code: "PARAMS_INVALID" }, name);
+  }
+  assert.equal((await call("codes", "viewer", { days: 7 })).days, 7);
+  for (const isOwner of [true, "true"]) {
+    const r = await call("webhooks", "member", { isOwner });
+    assert.deepEqual([r.items, r.total, r.restricted], [[], 0, true]);
+  }
+  const owner = await call("webhooks", "owner", { page: 1, pageSize: 5, isOwner: false });
+  assert.equal(owner.restricted, false);
+  assert.ok(owner.total >= 1);
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { getProject, listProjects } from "../src/dashboard/data/projects.js";
+import { routes } from "../src/dashboard/routes/projects.js";
 import { Project } from "../src/models/index.js";
 import { db } from "./support/harness.mjs";
 import { addRun, addTask, newProject } from "./support/history.mjs";
@@ -62,4 +63,14 @@ test("bad params are refused", async () => {
   const p = await newProject();
   for (const bad of [{ page: 0 }, { pageSize: 101 }, { search: { $ne: "" } }, { search: "x".repeat(101) }, { sort: "name" }]) await assert.rejects(listProjects(see(p), bad), { code: "BAD_PARAMS" });
   for (const bad of [undefined, {}, { id: "x" }, { id: { $ne: null } }]) await assert.rejects(getProject(see(p), bad), { code: "BAD_PARAMS" });
+});
+
+test("routes: viewers can read, typed params reach the data", async () => {
+  const [p, other] = [await newProject("routed"), await newProject("other")];
+  const context = { ...see(p), actor: "dashboard:test" };
+  const [list, detail] = routes;
+  assert.deepEqual(routes.map((r) => [r.method, r.path, r.role]), [["GET", "/api/projects", "viewer"], ["GET", "/api/projects/:id", "viewer"]]);
+  assert.deepEqual((await list.handler(context, { page: 1, pageSize: 5, search: "rout" })).items.map((x) => x.name), ["routed"]);
+  assert.equal((await detail.handler(context, { id: String(p._id) })).name, "routed");
+  await assert.rejects(detail.handler(context, { id: String(other._id) }), { code: "PROJECT_NOT_FOUND" });
 });

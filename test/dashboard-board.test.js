@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import mongoose from "mongoose";
 import { getBoard, getBoardColumn, getBoardOptions } from "../src/dashboard/data/board.js";
+import { routes } from "../src/dashboard/routes/board.js";
 import { STATUSES } from "../src/domain/status.js";
 import { Project, Task } from "../src/models/index.js";
 import { db } from "./support/harness.mjs";
@@ -30,12 +31,16 @@ test("tasks are grouped by status, newest first, with a total per column", async
 
 test("a card holds only what a card needs, as plain JSON", async () => {
   const p = await newProject("cards");
-  const t = await add(p, "One", "review", 1, { description: "long text", worktree: "C:/Users/someone/x", pr_url: "https://github.com/x/demo/pull/9", issue_url: "https://user:pw@github.com/x/demo/issues/1", pr_draft: true, ci: { state: "x" } });
-  const [c] = column(await getBoard(scope(p)), "review").items;
+  const t = await add(p, "One", "review", 1, { description: "long text", worktree: "C:/Users/someone/x", pr_url: "https://github.com/x/demo/pull/9", issue_url: "https://user:pw@github.com/x/demo/issues/1", pr_draft: true, review: "approved", ci: { state: "passed", sha: "abc123" } });
+  await add(p, "Bare", "planning");
+  const b = await getBoard(scope(p));
+  const [c] = column(b, "review").items;
+  const [bare] = column(b, "planning").items;
+  assert.deepEqual([bare.review, bare.ci, bare.prUrl], [null, null, null]);
   assert.deepEqual(JSON.parse(JSON.stringify(c)), c);
   assert.deepEqual(c, {
     id: String(t._id), number: t.number, title: "One", status: "review", kind: "feat", priority: null, agent: "Codex",
-    project: { id: String(p._id), name: "cards" }, issue: t.issue, issueUrl: null, prUrl: "https://github.com/x/demo/pull/9", prDraft: true,
+    project: { id: String(p._id), name: "cards" }, issue: t.issue, issueUrl: null, prUrl: "https://github.com/x/demo/pull/9", prDraft: true, review: "approved", ci: { state: "passed", sha: "abc123" },
     startedAt: t.started_at.toISOString(), updatedAt: t.updated_at.toISOString(), closedAt: null,
   });
 });
@@ -148,4 +153,18 @@ test("the number of queries does not grow with the cards, and they use an index"
   const plan = JSON.stringify(await Task.collection.aggregate(pipeline).explain("queryPlanner"));
   assert.match(plan, /project_1_active_-1_updated_at_-1/);
   assert.doesNotMatch(plan, /"COLLSCAN"/);
+});
+
+test("routes: open to viewers, and the handlers pass on the allowed projects and params", async () => {
+  const [mine, other] = [await newProject("mine"), await newProject("other")];
+  await add(mine, "A", "review");
+  await add(mine, "B", "review", 2);
+  await add(other, "Hidden", "review");
+  assert.deepEqual(routes.map((r) => [r.method, r.path, r.role]), ["", "/column", "/options"].map((s) => ["GET", `/api/board${s}`, "viewer"]));
+  const call = (path, params) => routes.find((r) => r.path === path).handler({ ...scope(mine), actor: { role: "viewer" } }, params);
+  const review = column(await call("/api/board", { pageSize: 1, closedDays: 7 }), "review");
+  assert.deepEqual([titles(review.items), review.total], [["A"], 2]);
+  assert.deepEqual(titles((await call("/api/board/column", { status: "review", page: 2, pageSize: 1 })).items), ["B"]);
+  assert.deepEqual((await call("/api/board/options", {})).projects.map((p) => p.name), ["mine"]);
+  await assert.rejects(call("/api/board", { nope: "1" }), { code: "INVALID_PARAMS" });
 });

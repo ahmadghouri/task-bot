@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { listIssues, listPullRequests } from "../src/dashboard/data/pulls.js";
+import { routes } from "../src/dashboard/routes/pulls.js";
 import { Task } from "../src/models/index.js";
 import { createTask, transition } from "../src/services/tasks.js";
 import { db } from "./support/harness.mjs";
@@ -120,4 +121,15 @@ test("the project index is used", async () => {
   const plan = JSON.stringify(await Task.find({ project: { $in: [p._id] }, issue: { $type: "number" } }).sort({ created_at: -1, _id: -1 }).limit(20).explain("queryPlanner"));
   assert.match(plan, /IXSCAN/);
   assert.doesNotMatch(plan.split("rejectedPlans")[0], /COLLSCAN/);
+});
+
+test("routes hand typed params to the data functions", async () => {
+  const p = await newProject();
+  await add(p, "One", "review", { pr_url: pr(6), pr_draft: false, issue: 41 });
+  const call = (path, params, ctx = seen(p)) => routes.find((r) => r.path === path).handler({ ...ctx, actor: "a@example.com" }, params);
+  assert.ok(routes.every((r) => r.method === "GET" && r.role === "viewer"));
+  assert.deepEqual(titles(await call("/api/issues", { page: 1, pageSize: 5, number: 41 })), ["One"]);
+  assert.deepEqual(titles(await call("/api/pull-requests", { number: 6, draft: "false", state: "open" })), ["One"]);
+  assert.equal((await call("/api/issues", {}, { projects: [] })).total, 0);
+  await assert.rejects(call("/api/pull-requests", { extra: "1" }), { code: "PARAMS_INVALID" });
 });

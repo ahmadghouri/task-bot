@@ -34,9 +34,9 @@ export function rangeOf({ from, to, interval = "daily" }, now = new Date()) {
   const last = periodFor(interval, { date: to, zone, now });
   // Checked before any loop, so a huge range costs nothing. periodFor also checks that the date exists.
   const first = periodFor(interval, { date: from ?? addDays(to ?? dateIn(zone, now), 1 - DEFAULT_DAYS[interval]), zone, now });
-  if (first.from > last.from) throw new BotError("RANGE_INVALID", `'from' (${first.from}) 'to' (${last.to}) ke baad hai.`);
+  if (first.from > last.from) throw new BotError("DATE_RANGE_INVALID", `'from' (${first.from}) 'to' (${last.to}) ke baad hai.`);
   const days = (Date.parse(last.to) - Date.parse(first.from)) / 86_400_000 + 1;
-  if (days > MAX_DAYS[interval]) throw new BotError("RANGE_TOO_LONG", `Range ${days} din ki hai. ${interval} ke liye zyada se zyada ${MAX_DAYS[interval]} din.`);
+  if (days > MAX_DAYS[interval]) throw new BotError("DATE_RANGE_TOO_LONG", `Range ${days} din ki hai. ${interval} ke liye zyada se zyada ${MAX_DAYS[interval]} din.`);
   return { interval, zone, from: first.from, to: last.to, start: first.start, end: last.end, partial: now < last.end };
 }
 

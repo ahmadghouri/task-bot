@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { getOverview, listActivity } from "../src/dashboard/data/overview.js";
+import { routes } from "../src/dashboard/routes/overview.js";
 import { Task, TaskEvent, TestRun } from "../src/models/index.js";
 import { db } from "./support/harness.mjs";
 import { addRun, addTask, newProject } from "./support/history.mjs";
@@ -115,4 +116,15 @@ test("the queries use indexes", async () => {
   await addRun(t, ago(1), "test", true);
   const counts = await Task.aggregate([{ $match: q }, { $group: { _id: "$status" } }]).explain("queryPlanner");
   assert.ok(!stages(counts).includes("COLLSCAN"));
+});
+
+test("routes: viewers can read, typed params reach the data", async () => {
+  const p = await newProject();
+  await addTask(p, "Routed", [[ago(20), { to: "in_progress" }]]);
+  const context = { ...see(p), actor: "dashboard:test" };
+  const [overview, activity] = routes;
+  assert.deepEqual(routes.map((r) => [r.method, r.path, r.role]), [["GET", "/api/overview", "viewer"], ["GET", "/api/activity", "viewer"]]);
+  assert.deepEqual(titles((await overview.handler(context, { staleDays: 10, limit: 5 })).attention.stale), ["Routed"]);
+  assert.deepEqual((await activity.handler(context, { page: 1, pageSize: 5 })).items.map((e) => e.task.title), ["Routed"]);
+  await assert.rejects(activity.handler(context, { projects: "x" }), { code: "BAD_PARAMS" });
 });

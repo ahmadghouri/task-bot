@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { getAnalyticsSeries, getTaskBreakdown } from "../src/dashboard/data/analytics.js";
+import { routes } from "../src/dashboard/routes/analytics.js";
 import { Task, TaskEvent, TestRun } from "../src/models/index.js";
 import { collectReport } from "../src/reports/collect.js";
 import { periodFor } from "../src/reports/period.js";
@@ -97,7 +98,7 @@ test("bad params are refused, defaults end today", async () => {
   const s = scope(await newProject());
   const cases = [
     [{ interval: "hourly" }, "PARAMS_INVALID"], [{ from: { $gt: "" } }, "PARAMS_INVALID"], [{ x: 1 }, "PARAMS_INVALID"], [{ from: "2026-02-30" }, "DATE_INVALID"],
-    [{ from: "2026-03-10", to: "2026-03-09" }, "RANGE_INVALID"], [{ from: "2025-01-01", to: "2026-03-09" }, "RANGE_TOO_LONG"], [{ to: "2999-01-01" }, "DATE_IN_FUTURE"],
+    [{ from: "2026-03-10", to: "2026-03-09" }, "DATE_RANGE_INVALID"], [{ from: "2025-01-01", to: "2026-03-09" }, "DATE_RANGE_TOO_LONG"], [{ to: "2999-01-01" }, "DATE_IN_FUTURE"],
   ];
   for (const [params, code] of cases) for (const fn of [getAnalyticsSeries, getTaskBreakdown]) await assert.rejects(fn(s, params), { code }, JSON.stringify(params));
   const r = await getAnalyticsSeries(s);
@@ -125,4 +126,14 @@ test("the reads use existing indexes", async () => {
     assert.ok(plan.includes(names[i]), plan);
     assert.doesNotMatch(plan, /COLLSCAN|"stage":"SORT"/);
   });
+});
+test("routes: viewer role, handlers take the caller and typed params", async () => {
+  const p = await newProject();
+  await merged(p, "A");
+  const of = (path) => routes.find((r) => r.method === "GET" && r.path === path && r.role === "viewer").handler;
+  const caller = { ...scope(p), actor: { role: "viewer" } };
+  const params = { ...week, interval: "weekly" };
+  assert.equal((await of("/api/analytics/series")(caller, params)).points[0].tasks.merged, 1);
+  assert.equal((await of("/api/analytics/breakdown")(caller, params)).totals.created, 1);
+  assert.equal(routes.length, 2);
 });

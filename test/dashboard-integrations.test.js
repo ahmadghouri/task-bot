@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { before, beforeEach, test } from "node:test";
 import mongoose from "mongoose";
 import { getIntegrations } from "../src/dashboard/data/integrations.js";
+import { routes } from "../src/dashboard/routes/integrations.js";
 import { db } from "./support/harness.mjs";
 
 const uri = process.env.MONGO_URI;
@@ -56,4 +57,12 @@ test("projects and params are checked", async () => {
   for (const bad of [undefined, {}, { projects: "all" }]) await assert.rejects(getIntegrations(bad, {}), { code: "PROJECTS_REQUIRED" });
   await assert.rejects(getIntegrations(ctx, { show: "token" }), { code: "PARAMS_INVALID" });
   assert.deepEqual(await getIntegrations({ projects: [] }), { items: [] });
+});
+
+test("route: owner only, no params", async () => {
+  assert.equal(routes.length, 1);
+  const [{ method, path, role, handler }] = routes;
+  assert.deepEqual([method, path, role], ["GET", "/api/integrations", "owner"]);
+  assert.equal((await handler({ ...ctx, actor: { role: "owner" } }, {})).items.length, 5);
+  await assert.rejects(handler({ ...ctx, actor: { role: "owner" } }, { isOwner: true }), { code: "PARAMS_INVALID" });
 });

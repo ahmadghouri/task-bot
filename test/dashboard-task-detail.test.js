@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { taskDetail, taskHistory, taskMemory, taskTestRuns } from "../src/dashboard/data/task-detail.js";
+import { routes } from "../src/dashboard/routes/task-detail.js";
 import { NotificationJob, Operation, Task, TaskEvent, TaskMemory, TestRun } from "../src/models/index.js";
 import { db } from "./support/harness.mjs";
 import { addRun, addTask, newProject } from "./support/history.mjs";
@@ -219,4 +220,24 @@ test("the queries use the existing indexes", async () => {
     const text = await plan(q);
     assert.ok(text.includes(index) && !text.includes("COLLSCAN"), `${name}: ${text}`);
   }
+});
+
+test("the routes pass typed params on and keep other projects hidden", async () => {
+  const [mine, other] = [await newProject(), await newProject()];
+  const t = await addTask(mine, "T", [[at(5), { to: "in_progress" }], [at(6), { note: "n" }]]);
+  await addRun(t, at(6), "test", true);
+  await addMemory(t, 6, { seq: 1 });
+  const id = String(t._id);
+  assert.deepEqual(routes.map((r) => [r.method, r.path, r.role, r.numbers]), [
+    ["GET", "/api/tasks/:id", "viewer", []],
+    ...["history", "test-runs", "memory"].map((n) => ["GET", `/api/tasks/:id/${n}`, "viewer", ["page", "pageSize"]]),
+  ]);
+  const call = (i, projects, params) => routes[i].handler({ ...access(projects), actor: { role: "viewer" } }, { id, ...params });
+  assert.equal((await call(0, mine)).id, id);
+  for (const [i, total] of [[1, 2], [2, 1], [3, 1]]) {
+    const r = await call(i, mine, { page: 1, pageSize: 1 });
+    assert.deepEqual([r.items.length, r.total, r.pageSize], [1, total, 1]);
+  }
+  assert.equal((await call(3, mine, { kind: "bug" })).total, 0);
+  for (const i of routes.keys()) assert.equal((await outcome(call(i, other))).code, "TASK_NOT_FOUND");
 });

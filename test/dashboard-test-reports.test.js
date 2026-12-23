@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { checkPassRates, getTestRun, listTestRuns } from "../src/dashboard/data/test-reports.js";
+import { routes } from "../src/dashboard/routes/test-reports.js";
 import { TestRun } from "../src/models/index.js";
 import { db } from "./support/harness.mjs";
 import { addRun, addTask, newProject } from "./support/history.mjs";
@@ -40,16 +41,18 @@ test("only the project's own check is verified; unknown sources and values are t
   await raw(t, {});
   await raw(t, { passed: false });
   await raw(t, { source: "agent" });
-  await raw(t, { source: "self_reported", check: "e2e" });
+  await raw(t, { source: "reported", check: "e2e", duration_ms: undefined, agent: "Codex", note: "ran by hand, token=abcd1234" });
   await raw(t, { source: undefined, passed: null });
   const { items } = await listTestRuns(seen(p), {});
   const kinds = items.map((i) => `${i.origin} ${i.verified} ${i.result}`).sort();
   assert.deepEqual(kinds, ["agent_command false passed", "project_check true failed", "project_check true passed", "reported false passed", "reported false unknown"]);
+  const claim = items.find((i) => i.check === "e2e");
+  assert.deepEqual([claim.reported_by, claim.note, claim.duration_ms], ["Codex", "ran by hand, token=[REDACTED]", null]);
   assert.equal((await listTestRuns(seen(p), { trust: "verified" })).total, 2);
   assert.equal((await listTestRuns(seen(p), { trust: "unverified" })).total, 3);
   assert.deepEqual((await checkPassRates(seen(p), {})).checks, [
-    { check: "test", verified: { runs: 2, passed: 1, failed: 1, pass_rate: 0.5 }, unverified: { runs: 2, passed: 1, failed: 0, pass_rate: 1 } },
-    { check: "e2e", verified: { runs: 0, passed: 0, failed: 0, pass_rate: null }, unverified: { runs: 1, passed: 1, failed: 0, pass_rate: 1 } },
+    { check: "test", project_check: { runs: 2, passed: 1, failed: 1, pass_rate: 0.5 }, agent_command: { runs: 1, passed: 1, failed: 0, pass_rate: 1 }, reported: { runs: 1, passed: 0, failed: 0 } },
+    { check: "e2e", project_check: { runs: 0, passed: 0, failed: 0, pass_rate: null }, agent_command: { runs: 0, passed: 0, failed: 0, pass_rate: null }, reported: { runs: 1, passed: 1, failed: 0 } },
   ]);
 });
 
@@ -60,7 +63,7 @@ test("pass rate follows the filters and is empty without runs", async () => {
   await addRun(t, "2026-03-12T05:00:00Z", "build", true);
   await addRun(t, "2026-03-12T05:00:00Z", "lint", true);
   const rate = await checkPassRates(seen(p), { check: "build", from: "2026-03-12" });
-  assert.deepEqual(rate.checks.map((c) => [c.check, c.verified.runs, c.verified.pass_rate]), [["build", 1, 1]]);
+  assert.deepEqual(rate.checks.map((c) => [c.check, c.project_check.runs, c.project_check.pass_rate]), [["build", 1, 1]]);
   assert.equal(rate.truncated, false);
   assert.deepEqual((await checkPassRates(seen(await newProject()), {})).checks, []);
 });
@@ -77,7 +80,7 @@ test("one run: every field, redacted, and it says that no output was stored", as
     id: String(id), project: { id: String(p._id), name: "demo" }, task: { id: String(t._id), number: t.number, title: "T" },
     check: "test", result: "failed", verified: true, origin: "project_check", allowed_failure: "known, password=[REDACTED]",
     command: "API_TOKEN=[REDACTED] node [local path]", commit: "a".repeat(40), exit_code: 1, timed_out: true, duration_ms: 1200,
-    tests_passed: 3, tests_failed: 2, created_at: "2026-03-10T05:00:00.000Z", output: null, output_recorded: false,
+    tests_passed: 3, tests_failed: 2, reported_by: null, note: null, created_at: "2026-03-10T05:00:00.000Z", output: null, output_recorded: false,
   });
   assert.doesNotMatch(JSON.stringify(await listTestRuns(seen(p), {})), /abcdef|someone|hunter|must not/);
 });
@@ -124,4 +127,17 @@ test("the project index is used", async () => {
   const plan = JSON.stringify(await TestRun.find({ project: { $in: [a._id, b._id] } }).sort({ created_at: -1, _id: -1 }).limit(20).explain("queryPlanner"));
   assert.match(plan, /project_1_created_at_-1/);
   assert.doesNotMatch(plan.split("rejectedPlans")[0], /COLLSCAN/);
+});
+
+test("routes hand typed params to the data functions", async () => {
+  const p = await newProject();
+  const id = String(await raw(await newTask(p), {}));
+  const call = (path, params, ctx = seen(p)) => routes.find((r) => r.path === path).handler({ ...ctx, actor: "a@example.com" }, params);
+  assert.ok(routes.every((r) => r.method === "GET" && r.role === "viewer"));
+  const r = await call("/api/test-runs", { page: 1, pageSize: 5, result: "passed" });
+  assert.deepEqual([r.total, r.pageSize, r.items[0].id], [1, 5, id]);
+  assert.equal((await call("/api/test-runs/:id", { id })).id, id);
+  assert.equal((await call("/api/check-rates", { check: "test" })).checks[0].project_check.pass_rate, 1);
+  await assert.rejects(call("/api/test-runs/:id", { id }, { projects: [] }), { code: "TEST_RUN_NOT_FOUND" });
+  await assert.rejects(call("/api/check-rates", { page: 1 }), { code: "PARAMS_INVALID" });
 });

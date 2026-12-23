@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { listAgents, listAgentSessions } from "../src/dashboard/data/agents.js";
+import { routes } from "../src/dashboard/routes/agents.js";
 import { AgentSession, AuditLog } from "../src/models/index.js";
 import { db } from "./support/harness.mjs";
 import { addCalls, addTask, newProject } from "./support/history.mjs";
@@ -81,7 +82,7 @@ test("empty data, missing scope, bad params", async () => {
     }
     for (const bad of [undefined, {}, { projects: "all" }]) await assert.rejects(fn(bad, week), { code: "SCOPE_MISSING" });
     for (const params of [{ page: 0 }, { page: "x" }, { pageSize: 101 }, { pageSize: 1.5 }, { agent: { $ne: "" } }, { interval: "daily" }, { other: 1 }]) await assert.rejects(fn(scope(p), params), { code: "PARAMS_INVALID" }, JSON.stringify(params));
-    await assert.rejects(fn(scope(p), { from: "2020-01-01" }), { code: "RANGE_TOO_LONG" });
+    await assert.rejects(fn(scope(p), { from: "2020-01-01" }), { code: "DATE_RANGE_TOO_LONG" });
   }
 });
 test("the call log is read through its index", async () => {
@@ -91,4 +92,17 @@ test("the call log is read through its index", async () => {
   const plan = JSON.stringify(p.queryPlanner.winningPlan);
   assert.match(plan, /project_1_created_at_-1/);
   assert.doesNotMatch(plan, /COLLSCAN|"stage":"SORT"/);
+});
+test("routes: viewer role, handlers take the caller and typed params", async () => {
+  const p = await newProject();
+  await addCalls(p, "codex", "r1", [["2026-03-10T06:00:00Z", true]]);
+  await addCalls(p, "claude-code", "r2", [["2026-03-11T06:00:00Z", true]]);
+  const caller = { ...scope(p), actor: { role: "viewer" } };
+  for (const [path, field, value] of [["/api/agents", "agent", "codex"], ["/api/agent-sessions", "id", "r1"]]) {
+    const route = routes.find((r) => r.method === "GET" && r.path === path && r.role === "viewer");
+    assert.deepEqual(route.numbers, ["page", "pageSize"]);
+    const r = await route.handler(caller, { ...week, page: 2, pageSize: 1 });
+    assert.deepEqual([r.items[0][field], r.items.length, r.total, r.page], [value, 1, 2, 2]);
+  }
+  assert.equal(routes.length, 2);
 });

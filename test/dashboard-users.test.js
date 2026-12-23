@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, beforeEach, test } from "node:test";
 import { listUsers, updateUser } from "../src/dashboard/data/users.js";
+import { routes } from "../src/dashboard/routes/users.js";
 import { AuditLog, User } from "../src/models/index.js";
 import { db } from "./support/harness.mjs";
 import { newProject } from "./support/history.mjs";
@@ -106,3 +107,15 @@ for (const [name, target] of [["both leave", (a, b) => [a, b]], ["each removes t
       assert.equal((await audit()).length, 1);
     }
   });
+
+test("the routes are for owners and call the handlers", async () => {
+  assert.deepEqual(routes.map((r) => [r.method, r.path, r.role]), [["GET", "/api/users", "owner"], ["PATCH", "/api/users/:id", "owner"]]);
+  const [list, patch] = routes.map((r) => r.handler);
+  const actor = await add("owner");
+  const member = await add("m", "member");
+  const params = { id: String(member._id), role: "viewer" };
+  await assert.rejects(list({ projects: [], actor: member }, { page: 1 }), { code: "FORBIDDEN" });
+  await assert.rejects(patch({ projects: [], actor: member }, params), { code: "FORBIDDEN" });
+  assert.equal((await patch({ projects: [], actor }, params)).user.role, "viewer");
+  assert.deepEqual((await list({ projects: [], actor }, { page: 2, pageSize: 1 })).items.map((u) => u.email), ["owner@example.com"]);
+});

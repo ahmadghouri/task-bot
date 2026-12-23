@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { before, beforeEach, test } from "node:test";
 import { listAudit, MAX_ENTRIES } from "../src/dashboard/data/audit.js";
 import { updateUser } from "../src/dashboard/data/users.js";
+import { routes } from "../src/dashboard/routes/audit.js";
 import { AuditLog, User } from "../src/models/index.js";
 import { db } from "./support/harness.mjs";
 import { addCalls, addTask, newProject } from "./support/history.mjs";
@@ -113,4 +114,15 @@ test("the project filter uses its index, without sorting in memory", async () =>
   const plan = JSON.stringify((await AuditLog.find({ project: p._id }).sort({ created_at: -1 }).explain("queryPlanner")).queryPlanner.winningPlan);
   assert.match(plan, /project_1_created_at_-1/);
   assert.doesNotMatch(plan, /"SORT"|COLLSCAN/);
+});
+
+test("the route is for owners and calls the handler", async () => {
+  const [{ handler, ...route }] = routes;
+  assert.deepEqual(route, { method: "GET", path: "/api/audit", role: "owner", numbers: ["page", "pageSize"], booleans: ["ok"], lists: [] });
+  await log(1, {});
+  await log(2, { ok: false });
+  const params = { page: 1, pageSize: 5, ok: false };
+  assert.equal((await handler({ projects: [], actor }, params)).total, 1);
+  const member = await User.create({ email: "m@example.com", role: "member" });
+  await assert.rejects(handler({ projects: [], actor: member }, params), { code: "FORBIDDEN" });
 });

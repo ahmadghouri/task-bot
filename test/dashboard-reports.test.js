@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import mongoose from "mongoose";
 import { getReport, reportParams } from "../src/dashboard/data/reports.js";
+import { routes } from "../src/dashboard/routes/reports.js";
 import { Project, TaskEvent } from "../src/models/index.js";
 import { db } from "./support/harness.mjs";
 import { addCalls, addRun, addTask, newProject } from "./support/history.mjs";
@@ -171,4 +172,16 @@ test("the queries of a report use an index", async () => {
   for (const op of await profile.collection("system.profile").find({ op: { $in: ["query", "command"] }, planSummary: { $exists: true } }).toArray()) seen.push(`${op.ns.split(".")[1]} ${op.planSummary}`);
   for (const name of ["projects", "tasks", "task_events", "test_runs", "audit_logs", "agent_sessions"]) assert.ok(seen.some((s) => s.startsWith(name + " ")), `${name} was queried`);
   assert.deepEqual(seen.filter((s) => s.includes("COLLSCAN")), []);
+});
+
+test("the route gives the report and takes neither projects nor the time from params", async () => {
+  const [mine, other] = [await fullProject("kappa"), await fullProject("lambda")];
+  assert.deepEqual(routes.map((r) => [r.method, r.path, r.role]), [["GET", "/api/reports", "viewer"]]);
+  const call = (params, ctx = { projects: [mine._id] }) => routes[0].handler({ actor: { role: "viewer" }, ...ctx }, params);
+  const r = await call({ kind: "weekly", date });
+  assert.deepEqual([r.report.projects.map((p) => p.name), r.report.period.from], [["kappa-shop"], "2026-03-09"]);
+  assert.doesNotMatch(JSON.stringify(r), /lambda/);
+  for (const extra of [{ now: "2030-01-01" }, { projects: [String(other._id)] }, { projects: String(other._id) }]) await assert.rejects(call({ date, ...extra }), { code: "PARAMS_INVALID" });
+  await assert.rejects(call({ date: "2999-01-01" }, { projects: [mine._id], now: new Date("2999-06-01") }), { code: "DATE_IN_FUTURE" });
+  await assert.rejects(call({ date }, { projects: undefined }), { code: "PROJECTS_REQUIRED" });
 });

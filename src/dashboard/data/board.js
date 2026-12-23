@@ -12,7 +12,7 @@ const LIMITS = { maxTimeMS: 10_000 };
 const DAY = 86_400_000;
 const NEWEST = { updated_at: -1, _id: -1 };
 const PRIORITIES = ["low", "medium", "high"];
-const CARD = Object.fromEntries(["project", "number", "title", "status", "kind", "priority", "agent", "issue", "issue_url", "pr_url", "pr_draft", "started_at", "updated_at", "merged_at", "completed_at"].map((f) => [f, 1]));
+const CARD = Object.fromEntries(["project", "number", "title", "status", "kind", "priority", "agent", "issue", "issue_url", "pr_url", "pr_draft", "review", "ci", "started_at", "updated_at", "merged_at", "completed_at"].map((f) => [f, 1]));
 
 // Numbers may arrive as text from a query string.
 const count = (max) => z.coerce.number().int().min(1).max(max);
@@ -100,6 +100,8 @@ const card = (t, names) => ({
   issueUrl: webUrl(t.issue_url),
   prUrl: webUrl(t.pr_url),
   prDraft: t.pr_draft ?? null,
+  review: t.review ?? null, // none | approved | changes_requested
+  ci: t.ci?.state ? { state: t.ci.state, sha: t.ci.sha ?? null } : null,
   startedAt: iso(t.started_at),
   updatedAt: iso(t.updated_at),
   closedAt: isActive(t.status) ? null : iso(t.completed_at ?? t.merged_at ?? t.updated_at),

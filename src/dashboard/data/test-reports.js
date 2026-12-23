@@ -16,11 +16,11 @@ export const listTestRunsParams = inOrder(z.strictObject({
 export const checkPassRatesParams = inOrder(z.strictObject(filters));
 export const getTestRunParams = z.strictObject({ id: objectId });
 
-const FIELDS = "project task check command source commit passed exception exit_code timed_out duration_ms tests_passed tests_failed created_at";
+const FIELDS = "project task check command source commit passed exception exit_code timed_out duration_ms tests_passed tests_failed agent note created_at";
 
 // Only the project's own command, run by Task Bot, is proof. Every other source, also one added later, is unverified.
 const VERIFIED = "project";
-const ORIGIN = { project: "project_check", agent: "agent_command" };
+const ORIGIN = { project: "project_check", agent: "agent_command" }; // anything else: "reported", Task Bot did not run it
 
 // `now` is moved so that a range may end in the future.
 const dayOf = (date, zone) => periodFor("daily", { date, zone, now: new Date(Date.parse(date) + 2 * 86_400_000) });
@@ -46,6 +46,7 @@ const toRun = (r, names, tasks, commandLength) => ({
   command: text(r.command, commandLength), commit: text(r.commit, 64), // null: not tied to a commit
   exit_code: number(r.exit_code), timed_out: r.timed_out === true, duration_ms: number(r.duration_ms),
   tests_passed: number(r.tests_passed), tests_failed: number(r.tests_failed),
+  reported_by: text(r.agent, 100), note: text(r.note, 500), // only on reported runs
   created_at: iso(r.created_at),
 });
 
@@ -66,9 +67,11 @@ export async function listTestRuns({ projects } = {}, params) {
 }
 
 const count = (value) => ({ $sum: { $cond: [{ $eq: ["$passed", value] }, 1, 0] } });
-const NONE = { runs: 0, passed: 0, failed: 0, pass_rate: null };
+const NONE = { runs: 0, passed: 0, failed: 0 };
+const GROUP = { $switch: { branches: Object.entries(ORIGIN).map(([source, origin]) => ({ case: { $eq: ["$source", source] }, then: origin })), default: "reported" } };
 
-// Verified and unverified runs are never added together. pass_rate is 0 to 1, null without runs.
+// The three origins are never added together; only project_check is verified. pass_rate is 0 to 1, null without runs.
+// Reported runs are claims, so they get counts but no pass rate.
 // truncated: only the newest MAX_ROWS runs were counted.
 export async function checkPassRates({ projects } = {}, params) {
   const { filter, period } = filterOf(projects, parseParams(checkPassRatesParams, params));
@@ -77,14 +80,15 @@ export async function checkPassRates({ projects } = {}, params) {
       { $match: filter },
       { $sort: { created_at: -1 } },
       { $limit: MAX_ROWS },
-      { $group: { _id: { check: { $ifNull: ["$check", "test"] }, verified: { $eq: ["$source", VERIFIED] } }, runs: { $sum: 1 }, passed: count(true), failed: count(false) } },
+      { $group: { _id: { check: { $ifNull: ["$check", "test"] }, origin: GROUP }, runs: { $sum: 1 }, passed: count(true), failed: count(false) } },
     ]).option(LIMITS),
     TestRun.countDocuments(filter, { limit: MAX_ROWS + 1, ...LIMITS }),
   ]);
   const checks = new Map();
   for (const { _id, runs, passed, failed } of rows) {
-    const c = checks.get(_id.check) ?? { check: text(_id.check, 60), verified: NONE, unverified: NONE };
-    c[_id.verified ? "verified" : "unverified"] = { runs, passed, failed, pass_rate: passed + failed ? passed / (passed + failed) : null };
+    const c = checks.get(_id.check) ?? { check: text(_id.check, 60), project_check: { ...NONE, pass_rate: null }, agent_command: { ...NONE, pass_rate: null }, reported: NONE };
+    const rate = passed + failed ? passed / (passed + failed) : null;
+    c[_id.origin] = { runs, passed, failed, ...(_id.origin !== "reported" && { pass_rate: rate }) };
     checks.set(_id.check, c);
   }
   const place = (c) => (CHECKS.includes(c.check) ? CHECKS.indexOf(c.check) : CHECKS.length);
