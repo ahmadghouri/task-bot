@@ -51,7 +51,7 @@ export function BoardPage() {
                 {data.truncated && " Only the most recently changed tasks are counted; use the filters to narrow the board."}
               </p>
               <ColumnPicker board={data} value={selected} onChange={(column) => setUrl({ column })} />
-              <div role="region" aria-label="Board columns" tabIndex={0} className="flex items-start gap-4 md:overflow-x-auto md:pb-4">
+              <div role="region" aria-label="Board columns" tabIndex={0} className="relative flex items-start gap-4 md:overflow-x-auto md:pb-4">
                 {data.columns.map((column) => (
                   // closedSince differs for each response, so new data starts every column again.
                   <BoardColumn

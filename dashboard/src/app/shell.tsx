@@ -47,10 +47,13 @@ function Breadcrumbs() {
   )
 }
 
+// The sidebar component stores its state in this cookie but leaves reading it to the app.
+const wasOpen = () => !document.cookie.includes("sidebar_state=false")
+
 export function Shell() {
   return (
     <ProjectProvider>
-      <SidebarProvider>
+      <SidebarProvider defaultOpen={wasOpen()}>
         <AppSidebar />
         <SidebarInset className="min-w-0">
           <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">

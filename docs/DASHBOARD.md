@@ -16,6 +16,10 @@ Password command ke andar **na** likhein: wo terminal ki history mein reh jata h
 
 ## 2. Build
 
+```
+npm run dashboard:build
+```
+
 Browser wala hissa `dashboard/` folder mein hai aur us ki build `dashboard/dist` mein aati hai. Build na ho to server chalta hai, lekin browser mein sirf "build nahi hua" likha aata hai. Nayi build ke baad server dobara chalane ki zarurat nahi, page refresh karein.
 
 ## 3. Chalana

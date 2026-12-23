@@ -85,6 +85,7 @@ Ye `CLAUDE.local.md`, `AGENTS.md`, `.taskbot.json`, Claude hook aur pre-push hoo
 | `npm run server` | GitHub webhooks: PR merge, review, CI aur issue band hone par task aur Discord card foran update | [docs/WEBHOOKS.md](docs/WEBHOOKS.md) |
 | `npm run discord-bot` | Discord commands: `/tasks /status /blocked /review /today /weekly /resume`. Sirf dekhne ke liye, sirf ijazat wale users aur channels | [docs/DISCORD_BOT.md](docs/DISCORD_BOT.md) |
 | `npm run report -- daily` | Terminal se report. `weekly`, `--date`, `--project`, `--all` bhi | |
+| `npm run dashboard` | Browser mein dashboard: projects, tasks, board, PRs, checks, analytics, errors, reports, users, audit log. Pehle `npm run dashboard:build` aur `npm run dashboard:user -- email --role owner` | [docs/DASHBOARD.md](docs/DASHBOARD.md) |
 
 Discord ka pehla card hamesha task ki taaza halat dikhata hai. Baqi updates usi ticket ke andar aate hain.
 

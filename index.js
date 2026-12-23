@@ -26,7 +26,7 @@ import * as reportTests from "./src/tools/report-tests.js";
 import * as claims from "./src/tools/claim.js";
 import * as runs from "./src/tools/runs.js";
 
-const server = new McpServer({ name: "task-bot", version: "2.5.0" });
+const server = new McpServer({ name: "task-bot", version: "2.6.0" });
 
 const tools = [
   start, update, finish, resume, status, setup, checks, cleanup, reports.daily, reports.weekly,

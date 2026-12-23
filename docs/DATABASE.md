@@ -17,10 +17,11 @@ Har repo ki `.git/taskbot-state.json` mein tasks aur Discord queue, lock files k
 | `operations` | Issue/PR banane ka record | `key` | start, finish |
 | `test_runs` | Check, command, exit code, waqt, commit, pass/fail ginti, `source` | | finish, run_task_checks, report_tests |
 | `agent_sessions` | Kaunsa agent, aakhri baar kab | | Har tool |
-| `audit_logs` | Har tool call ka nateeja | | Har tool |
+| `audit_logs` | Har tool call ka nateeja; dashboard ke login, inkar aur tabdeeliyan | | Har tool, dashboard |
 | `webhook_events` | GitHub event ki ID, branch, commit, waqt. Poora payload nahi. 30 din baad khud delete | `delivery_id` | Webhook server |
 | `task_memory` | Agents ke notes: kind, text, kis ne, kis commit par | task + seq | start, save_task_memory, report_blocker |
-| `users` | | `email` | Phase 6 |
+| `users` | Dashboard ke users: role, allowed projects, password ka sirf hash | `email` | `npm run dashboard:user`, Users page |
+| `dashboard_sessions` | Dashboard ke login (token ka sirf hash), expiry par khud mit-te hain | `token_hash` | Dashboard |
 
 ## Status
 

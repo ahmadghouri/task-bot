@@ -121,7 +121,24 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - Tests: 262/262 pass, nakli GitHub/Discord par
 - **Verify nahi hua:** asli Claude se Codex/Cursor ko handover
 
+### v2.6 — Phase 6: dashboard (chal raha hai, push nahi hua)
+- 14 pages ban gaye: overview, projects, tasks, board, issues/PRs, test reports, analytics, agents, errors, integrations, reports, users, audit log, task detail
+- Sirf official shadcn/ui, light aur dark, desktop aur phone
+- Login: password ka sirf hash, 12 ghante ka session, ghalat koshishon par rok. Har user sirf apne projects dekhta hai. Sign-up nahi, users `npm run dashboard:user` se
+- Sirf isi PC par khulta hai (`127.0.0.1:4781`)
+- Compile, lint aur build pass. Page data ke 132 tests pass; Phase 5 milane ke baad mutasir 4 files ke 44 tests pass
+- Farzi data par har page ki desktop (light) aur phone (dark) tasveer dekhi. Mili kamiyan theek ki: board ka side scroll, halke chart rang, errors page ke fazool scroll arrows
+- **Baqi:** in fixes ko dobara dekhna, click kar ke test (user edit, sign out, viewer role), poora test suite, push
+
+### v2.7 — Phase 7: multi-agent (chal raha hai, push nahi hua)
+- Task claim: ek task par ek waqt mein ek agent. `claim_task`, `release_task`, had `max_agents` (default 3)
+- Optional local runner: `request_run`, `run_status`, `stop_run`. Default band; har run user apne terminal mein manzoor karta hai; sirf files badalta hai
+- Teeno hisse alag alag test hue (claims 244/244, process 242/242, runner 261 pass aur 3 skip). Ab ek branch par jor diye hain, jurne ke baad test abhi nahi hua
+- **Is PC par runner abhi nahi chalega:** Claude Code 2.1.121 hai, 2.1.314 ya naya chahiye
+- **Verify nahi hua:** asli agent ka run, aur ye ke agent apne folder se bahar ki files nahi parh sakta
+
 ### Baqi kaam (pending)
+- [ ] Phase 6: aakhri jaanch, full test, push
+- [ ] Phase 7: jurne ke baad full test, docs, push
 - [ ] Asli GitHub/Discord par test (ijazat aur webhook URL chahiye)
-- [ ] Phase 6: dashboard
-- [ ] Phase 7: multi-agent
+- [ ] PR #1 (phase-2 → main) merge: sirf user karega
