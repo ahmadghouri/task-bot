@@ -66,8 +66,8 @@ export function makeRepo(t, over = {}) {
     queued: async () => NotificationJob.countDocuments({ status: "pending", task: { $in: (await x.tasks()).map((t) => t._id) } }),
     commit: (name = "f" + Math.random()) => { fs.writeFileSync(path.join(dir, name), "x"); git(dir, "add", "-A"); git(dir, "commit", "-qm", name); },
     configure: (cfg) => { fs.appendFileSync(path.join(dir, ".git", "info", "exclude"), "/.taskbot.json\n"); fs.writeFileSync(path.join(dir, ".taskbot.json"), JSON.stringify(cfg)); },
-    server: async (env = {}, cwd) => {
-      const client = new Client({ name: "test", version: "1" });
+    server: async (env = {}, cwd, name = "test") => {
+      const client = new Client({ name, version: "1" });
       const mock = new URL("./mock.mjs", import.meta.url).href;
       await client.connect(new StdioClientTransport({
         cwd,
@@ -78,7 +78,7 @@ export function makeRepo(t, over = {}) {
       servers.push(client);
       const call = async (name, args = {}) => {
         const r = await client.callTool({ name, arguments: { project_dir: dir, ...args } });
-        return { text: r.content[0].text, code: r.content[0].text.match(/^❌ \[(\w+)\]/)?.[1], isError: Boolean(r.isError) };
+        return { text: r.content[0].text, code: r.content[0].text.match(/^❌ \[(\w+)\]/)?.[1], isError: Boolean(r.isError), data: r.structuredContent };
       };
       return { client, call, start: (title = "Add login", more = {}) => call("start_task", { title, description: "desc", checklist: ["one", "two"], ...more }) };
     },

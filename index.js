@@ -4,7 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { closeDb, dbError, isConnectionError } from "./src/db/connection.js";
 import { BotError } from "./src/errors.js";
 import { redact } from "./src/redact.js";
-import { endSession, logCall } from "./src/services/activity.js";
+import { endSession, logCall, session } from "./src/services/activity.js";
 import { startWorker } from "./src/workers/background.js";
 import * as start from "./src/tools/start.js";
 import * as update from "./src/tools/update.js";
@@ -15,18 +15,32 @@ import * as setup from "./src/tools/setup.js";
 import * as checks from "./src/tools/checks.js";
 import * as cleanup from "./src/tools/cleanup.js";
 import * as reports from "./src/tools/reports.js";
+import * as projectContext from "./src/tools/project-context.js";
+import * as find from "./src/tools/find.js";
+import * as taskContext from "./src/tools/task-context.js";
+import * as memory from "./src/tools/memory.js";
+import * as subtask from "./src/tools/subtask.js";
+import * as blocker from "./src/tools/blocker.js";
+import * as reportTests from "./src/tools/report-tests.js";
 
 const server = new McpServer({ name: "task-bot", version: "2.3.0" });
 
-for (const tool of [start, update, finish, resume, status, setup, checks, cleanup, reports.daily, reports.weekly]) {
+const tools = [
+  start, update, finish, resume, status, setup, checks, cleanup, reports.daily, reports.weekly,
+  projectContext, find, taskContext, memory, subtask, blocker, reportTests,
+];
+for (const tool of tools) {
   server.registerTool(tool.name, tool.config, async (input) => {
-    const meta = {}; // project and task, filled in by the tool
+    const client = server.server.getClientVersion()?.name;
+    const meta = { client, session }; // project and task are filled in by the tool
     const began = Date.now();
-    const log = (code) => meta.project && logCall({ action: tool.name, client: server.server.getClientVersion()?.name, meta, code, ms: Date.now() - began });
+    const log = (code) => meta.project && logCall({ action: tool.name, client, meta, code, ms: Date.now() - began });
     try {
-      const text = await tool.handler(input, meta);
+      const result = await tool.handler(input, meta);
       await log();
-      return { content: [{ type: "text", text }] };
+      // Newer tools return { text, data }; the older ones only text.
+      const { text, data } = typeof result === "string" ? { text: result } : result;
+      return { content: [{ type: "text", text }], ...(data && { structuredContent: data }) };
     } catch (raw) {
       const e = isConnectionError(raw) ? dbError(raw) : raw;
       const code = e instanceof BotError ? e.code : "INTERNAL";
