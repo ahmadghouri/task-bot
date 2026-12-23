@@ -1,0 +1,60 @@
+# Task Bot — Kaam ka Record
+
+Is file mein har session ka kaam update hota rahega.
+
+---
+
+## 2026-12-23 — Bot bana aur register hua
+
+### Plan final hua
+- Flow: Agent ko task do → GitHub issue + checklist → feature branch → Discord ticket → kaam → progress updates → PR (`Closes #N`) → user review/merge → issue auto-close
+- Privacy decide hui: MCP **user scope** mein (sirf is PC ke is Windows user ko show hota hai, office walon ko nahi), rules `CLAUDE.local.md` mein (push nahi hoti), webhook `.env` mein (push nahi hota)
+
+### Files bani (`task-bot/` folder)
+- `index.js` — MCP server, 4 tools:
+  - `start_task` — GitHub issue (Acceptance criteria checklist, labels, Branch + Assigned agent section) + feature branch (`fix/248-safepay-payout-retry` style) + Discord ticket
+  - `update_task` — issue comment + checklist tick + Discord blue card
+  - `finish_task` — push + PR (`Closes #N`) + Discord green "Review ready" card
+  - `task_status` — repo ke sab tasks ki list
+- `hook-block-main.js` — PreToolUse hook: `main`/`master` par direct Edit/Write **block**
+- `templates/CLAUDE.local.md` — Claude ke liye workflow rules (har project mein copy karna)
+- `templates/AGENTS.md` — Codex/Cursor ke liye wahi rules
+- `templates/settings.local.json` — hook config (project ki `.claude/settings.local.json` mein daalna)
+- `.env.example`, `.gitignore`, `README.md` (pura setup guide)
+
+### Mockup ke mutabiq upgrade
+- Labels: type (Bug/Feature/...), priority (High/Medium/Low priority), `extra_labels` (Backend waghaira) — rang ke saath auto-create
+- Issue body: "Acceptance criteria" heading, `## Branch` section, `**Assigned agent:**` line
+- Discord: plain text ki jagah **embed cards** "DevFlow Bot" naam se — Project / Agent / Priority / Type / Branch / Status fields; Status: 🟠 In Progress → 🟣 Review
+- Forum channel ho to har task ka apna thread (ticket), text channel ho to plain fallback
+
+### Tests
+- ✅ MCP handshake smoke test — charon tools register
+- ✅ `node --check` syntax pass
+- ✅ `claude mcp add --scope user task-bot` — **Connected**
+
+### v2.0 — 9 improvements (user ki list ke mutabiq)
+**High priority:**
+- ✅ Duplicate prevention — 3 checks: state mein chalta task, GitHub par same-title open issue (reuse karta hai, dobara nahi banata), existing local/remote branch
+- ✅ Uncommitted changes par branch switch block (`start_task` + `resume_task` dono)
+- ✅ `main` par shell guard — hook ab Bash/PowerShell bhi check karta hai: `git commit/push/merge/rebase`, `sed -i`, `tee`, `>`/`>>` redirects (sivae `/dev/null`), `rm/mv/cp` sab block; kisi bhi branch se `git push origin main` block; `setup_project` git **pre-push hook** bhi install karta hai (terminal se bhi push block)
+- ✅ Failed tests par `finish_task` block — `test_command` param ya `.taskbot.json` se; fail par red Discord card + PR nahi banta
+- ✅ Failure recovery — GitHub calls par transient-error retry; push par retry; "PR already exists" par existing PR reuse; Discord par 3x retry (429 rate-limit respect) + fail hone par message **queue** mein save, agle message ke saath auto-flush
+- ✅ Restart resume — naya `resume_task` tool: task state, bachi checklist, status, agla qadam; state file ghum ho to branch naam se issue dhoond kar rebuild
+
+**Medium priority:**
+- ✅ PR merge → Discord auto-update — `syncMerged()` har `start_task`/`task_status`/`resume_task` par review-wale tasks ke PR check karta hai; merged → 🎉 purple "Done" card
+- ✅ Repo/base auto-detect — `project_dir` ab optional (cwd default), repo-root normalize, base branch GitHub se detect
+- ✅ Time tracking — start/end time + duration state mein; PR body, Discord cards aur `task_status` mein dikhta hai
+
+### Naya tool: `setup_project`
+Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claude/settings.local.json`), git pre-push hook, `.taskbot.json` (test command), `.gitignore`.
+
+### Tests (v2.0)
+- ✅ Syntax + MCP smoke test — ab 6 tools register
+- ✅ Hook ke 10 scenario test (temp repo mein): main par commit/sed/redirect/Write block; feature branch par allow; `> /dev/null` ka false positive mila aur fix hua
+
+### Baqi kaam (pending)
+- [ ] Discord webhook URL `.env` mein daalna (user karega / dega)
+- [ ] GitHub test repo par pura flow end-to-end test (issue → branch → update → PR)
+- [ ] Kisi asli project mein templates copy kar ke use shuru karna

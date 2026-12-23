@@ -1,0 +1,8 @@
+# Task Bot Workflow (Codex / Cursor / doosre agents ke liye)
+
+Is project mein `task-bot` MCP server ke tools se kaam hota hai:
+
+1. Code change se pehle `start_task` (title, description, checklist khud likho) — issue + branch + Discord ticket banta hai.
+2. `main`/`master` par direct kaam mana hai.
+3. Bare steps ke baad `update_task`.
+4. Kaam mukammal → commit → `finish_task` (PR banta hai). Merge user karega, agent nahi.
