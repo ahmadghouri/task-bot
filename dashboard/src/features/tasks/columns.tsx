@@ -12,7 +12,7 @@ export const taskColumns: ColumnDef<TaskRow>[] = [
   {
     id: "task",
     header: "Task",
-    className: "min-w-64 whitespace-normal",
+    className: "min-w-48 whitespace-normal sm:min-w-64",
     cell: ({ row: { original: task } }) => (
       <div className="flex flex-col gap-1">
         <TaskLink task={task} />
