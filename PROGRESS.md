@@ -109,7 +109,7 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - Alag security review: 10 bugs, 9 theek (report mein merge ki sahi tareekh, haath se khola PR, CI ka ghalat pass, lambe text par atakna, folder paths). 10wan (Discord message kabhi do dafa) docs mein likha hai
 - Security: `.env` file mein likhe secrets bhi ab output se chhupte hain (pehle sirf PC ke environment wale)
 - **Ghalti jo hui aur theek ki:** banate waqt test ki kharabi se 3 dafa asli `gh` chala, sirf farzi repos (`x/demoN`) parhne ke liye. Kuch likha nahi gaya. Ab wo test asli GitHub tak pohanch hi nahi sakta
-- Tests: 232 pass, nakli GitHub/Discord par
+- Tests: 240, nakli GitHub/Discord par. Aakhri full run mein 238 mein se 237 pass: ek test ki apni ghalti thi (nakli message ids takra rahi thin), theek kar ke us ki file dobara 2 dafa chalayi, 26/26 pass
 - **Verify nahi hua:** asli GitHub webhook, asli Discord card edit, asli Discord bot login
 
 ### Baqi kaam (pending)

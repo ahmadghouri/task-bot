@@ -35,7 +35,7 @@ async function setup(t, { status = "review", pr = {}, card = false, ...fields } 
   const task = await createTask(project, {
     title: `Login ${id}`, kind: "feat", status, branch, base: "main", issue: id, issue_url: `https://github.com/${repo}/issues/${id}`,
     started_at: new Date(Date.now() - 3600_000), checklist: ["one", "two"], pr_url: url, pr_draft: false, ...fields,
-    ...(card && { discord: { mode: "thread", thread_id: "T" + id, message_id: "M" + id } }),
+    ...(card && { discord: { mode: "thread", thread_id: "T" + id, message_id: "CARD" + id } }),
   });
   const x = {
     id, project, task, url, branch, repo,
@@ -43,7 +43,7 @@ async function setup(t, { status = "review", pr = {}, card = false, ...fields } 
     issue: (change) => edit((d) => Object.assign(d.issues.find((i) => i.number === id), change)),
     now: () => Task.findById(task._id).lean(),
     sent: () => read().discord.sent.filter((m) => m.embeds?.[0].title.includes(`#${id} `)),
-    edits: () => read().discord.edits.filter((m) => m.id === "M" + id),
+    edits: () => read().discord.edits.filter((m) => m.id === "CARD" + id),
     payload: (event, action, more = {}) => {
       const pull_request = { html_url: url, updated_at: "2026-01-01T00:00:00Z", head: { ref: branch, sha: "a".repeat(40), repo: { id } }, ...more.pull_request };
       const body = {
@@ -348,11 +348,14 @@ test("card deleted on Discord: messages go on, the card is not tried again", asy
   assert.equal(await NotificationJob.countDocuments({ task: task._id, status: "pending" }), 0);
   assert.deepEqual([x.sent().length, x.edits().length], [1, 0]);
 });
-test("first card: remembered, shows the state at sending time, catches up with changes made meanwhile", async (t) => {
+for (const order of ["before", "during", "after"]) test(`first card: remembered, shows the state at sending time, has a change made ${order} sending`, async (t) => {
   const x = await setup(t, { status: "in_progress", pr_url: undefined });
   await record(x.task, { notify: { card: true, content: "New development task", threadName: "ticket" } });
   await transition(await x.now(), "blocked");
-  const [sending] = await Promise.all([deliver(x.task._id, { force: true }), sleep(5).then(() => record(x.task, { set: { checklist_done: ["one"] } }))]);
+  const change = () => record(x.task, { set: { checklist_done: ["one"] } });
+  if (order === "before") await change();
+  const [sending] = await Promise.all([deliver(x.task._id, { force: true }), order === "during" && sleep(5).then(change)]);
+  if (order === "after") await change();
   assert.equal(sending, "done");
   await deliver(x.task._id, { force: true });
   assert.equal(field(x.sent()[0].embeds[0], "Status"), "⛔ Blocked");
