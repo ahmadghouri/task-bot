@@ -5,10 +5,10 @@ import { describe, test } from "node:test";
 import { git, makeRepo } from "./support/harness.mjs";
 
 describe("start", { concurrency: 2 }, () => {
-test("all six tools are registered with their old inputs", async (t) => {
+test("all tools are registered, finish_task with its old inputs", async (t) => {
   const { client } = await makeRepo(t).server();
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((x) => x.name).sort(), ["finish_task", "resume_task", "setup_project", "start_task", "task_status", "update_task"]);
+  assert.deepEqual(tools.map((x) => x.name).sort(), ["finish_task", "resume_task", "run_task_checks", "setup_project", "start_task", "task_status", "update_task"]);
   assert.deepEqual(Object.keys(tools.find((x) => x.name === "finish_task").inputSchema.properties).sort(), ["draft", "project_dir", "summary", "test_command"]);
 });
 test("start creates issue, branch and ticket", async (t) => {

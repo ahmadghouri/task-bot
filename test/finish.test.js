@@ -17,7 +17,7 @@ test("configured tests pass: ready PR", async (t) => {
   assert.match((await finish()).text, /review ke liye ready/);
   const [pr] = x.db().prs;
   assert.equal(pr.isDraft, false);
-  assert.match(pr.body, /^Closes #1[\s\S]*✅ passed: `exit 0`/);
+  assert.match(pr.body, /^Closes #1[\s\S]*\| test \| `exit 0` \| ✅ passed \| \d+s \|[\s\S]*## Changes\n```\nf0\./);
   assert.ok(!/claude/i.test(pr.body), "no AI attribution");
   assert.equal((await x.tasks())[0].status, "review");
 });

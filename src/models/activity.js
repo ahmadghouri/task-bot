@@ -1,4 +1,5 @@
 import { STATUSES } from "../domain/status.js";
+import { CHECKS } from "../quality/config.js";
 import { APPEND_ONLY, define, lease, Mixed, ObjectId, project, task } from "./shared.js";
 
 export const TaskEvent = define("TaskEvent", "task_events", {
@@ -34,13 +35,17 @@ export const Operation = define("Operation", "operations", {
 
 export const TestRun = define("TestRun", "test_runs", {
   project, task,
+  check: { type: String, enum: CHECKS }, // unset on runs from before Phase 3
   command: { type: String, required: true },
   source: { type: String, enum: ["project", "agent"], required: true },
   commit: String,
   passed: { type: Boolean, required: true },
+  exception: String, // reason the user gave for allowing this failure
   exit_code: Number,
   timed_out: { type: Boolean, default: false },
   duration_ms: { type: Number, required: true, min: 0 },
+  tests_passed: Number, // only when the reporter is recognised
+  tests_failed: Number,
 }, [[{ task: 1, created_at: -1 }]], APPEND_ONLY);
 
 export const AuditLog = define("AuditLog", "audit_logs", {

@@ -4,6 +4,8 @@ import { z } from "zod";
 import { BOT_DIR } from "../env.js";
 import { BotError } from "../errors.js";
 import { git } from "../exec.js";
+import { CHECKS, qualityConfig } from "../quality/config.js";
+import { detect } from "../quality/detect.js";
 import { baseBranch, CONFIG_FILE, projectConfig } from "../repo.js";
 import { loadProject, openProject } from "../services/projects.js";
 import { atomicWrite, readJson } from "../util.js";
@@ -12,7 +14,7 @@ import { projectDir } from "./common.js";
 export const name = "setup_project";
 export const config = {
   description:
-    "Kisi project mein Task Bot workflow install karo: private rules files, protected-branch hook (.claude/settings.local.json), git pre-push hook, test command. Sab kuch sirf is PC par rehta hai, repo mein kuch commit nahi hota. Har naye project mein ek dafa chalao.",
+    "Kisi project mein Task Bot workflow install karo: private rules files, protected-branch hook (.claude/settings.local.json), git pre-push hook, quality checks (lint, typecheck, test, build khud detect hote hain). Sab kuch sirf is PC par rehta hai, repo mein kuch commit nahi hota. Har naye project mein ek dafa chalao.",
   inputSchema: {
     project_dir: projectDir,
     test_command: z.string().trim().min(1).optional().describe(`Project ka test command (${CONFIG_FILE} mein save hoga), e.g. 'npm test'`),
@@ -70,10 +72,14 @@ export async function handler({ project_dir, test_command }, meta) {
     throw new BotError("SETTINGS_INVALID", `${settingsFile} valid JSON nahi (${e.message}). Bot ne isay chhera nahi. Pehle theek karein.`);
   }
   const cfg = projectConfig(repo);
-  if (test_command && cfg.test_command && cfg.test_command !== test_command)
-    throw new BotError("TEST_COMMAND_LOCKED", `test_command pehle se set hai: "${cfg.test_command}". Badalna ho to user khud ${CONFIG_FILE} edit kare.`);
+  const set = qualityConfig(cfg).checks;
+  if (test_command && set.test && set.test !== test_command)
+    throw new BotError("TEST_COMMAND_LOCKED", `test_command pehle se set hai: "${set.test}". Badalna ho to user khud ${CONFIG_FILE} edit kare.`);
   cfg.base_branch ||= await baseBranch(repo);
-  if (test_command) cfg.test_command = test_command;
+  if (test_command && !set.test) cfg.test_command = set.test = test_command;
+  const { stack, checks: proposed } = detect(root);
+  const added = CHECKS.filter((c) => !set[c] && proposed[c]);
+  if (added.length) cfg.checks = { ...cfg.checks, ...Object.fromEntries(added.map((c) => [c, proposed[c]])) };
 
   const done = [];
   const mine = ["CLAUDE.local.md", CONFIG_FILE, ".claude/settings.local.json"];
@@ -97,7 +103,14 @@ export async function handler({ project_dir, test_command }, meta) {
   done.push("Claude hook: protected branch par edits/shell changes, force-push aur PR merge block");
 
   atomicWrite(path.join(root, CONFIG_FILE), JSON.stringify(cfg, null, 2) + "\n");
-  done.push(`${CONFIG_FILE}: base_branch = ${cfg.base_branch}, test_command = ${cfg.test_command || "SET NAHI (PR sirf draft banenge)"}`);
+  done.push(`${CONFIG_FILE}: base_branch = ${cfg.base_branch}, stack = ${stack.join(", ") || "maloom nahi"}`);
+  const { checks } = qualityConfig(cfg);
+  for (const c of CHECKS) {
+    const missing = c === "test" ? "SET NAHI (PR sirf draft banenge)" : "set nahi";
+    done.push(`check ${c}: ${checks[c] ? `${checks[c]}${added.includes(c) ? " (khud detect kiya, chala kar nahi dekha)" : ""}` : missing}`);
+  }
+  if (added.length) done.push(`Detect kiye checks fail hue to PR block hoga. Ghalat hon to user ${CONFIG_FILE} mein theek kare`);
+  if (!cfg.setup_command) done.push("setup_command set nahi: check fail hone par ye maloom nahi hoga ke base branch par bhi fail hai ya nahi");
 
   // .git/info/exclude works like .gitignore but is never committed: colleagues see nothing.
   const exclude = path.join(repo.commonDir, "info", "exclude");
