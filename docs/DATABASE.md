@@ -13,12 +13,12 @@ Har repo ki `.git/taskbot-state.json` mein tasks aur Discord queue, lock files k
 | `projects` | Repo, base branch, test command, aakhri task number | `key` (github.com/owner/repo) | Har tool |
 | `tasks` | Task, issue, branch, status, PR, waqt | Chalte tasks mein title, issue, branch; `number` | Tools |
 | `task_events` | Status history, progress | task + seq | Har task change |
-| `notification_jobs` | Discord queue | task + seq | Har task change, worker |
+| `notification_jobs` | Discord queue. Har task ka ek `card` job (seq 0) bhi | task + seq | Har task change, worker |
 | `operations` | Issue/PR banane ka record | `key` | start, finish |
 | `test_runs` | Check, command, exit code, waqt, commit, pass/fail ginti, `source` | | finish, run_task_checks, report_tests |
 | `agent_sessions` | Kaunsa agent, aakhri baar kab | | Har tool |
 | `audit_logs` | Har tool call ka nateeja | | Har tool |
-| `webhook_events` | | `delivery_id` | Phase 4 |
+| `webhook_events` | GitHub event ki ID, branch, commit, waqt. Poora payload nahi. 30 din baad khud delete | `delivery_id` | Webhook server |
 | `task_memory` | Agents ke notes: kind, text, kis ne, kis commit par | task + seq | start, save_task_memory, report_blocker |
 | `users` | | `email` | Phase 6 |
 
@@ -59,8 +59,9 @@ backlog → planning → in_progress → testing → review → merged → compl
 - **Operations:** issue/PR banane se pehle GitHub par dekha jata hai, is liye crash ke baad duplicate nahi banta.
 - **Discord retry:** 15s se shuru, har dafa dugna, zyada se zyada 1 ghanta. Jab tak bot chal raha ho worker bhejta hai.
 - **Secrets:** webhook URL aur `MONGO_URI` sirf `.env` mein. Test ka output database mein save nahi hota.
+- **Webhooks:** event sirf batata hai ke task dekho; bot asli halat GitHub se poochta hai. Is liye late, dobara ya ulti tarteeb wala event nuqsan nahi karta.
 
-**Had:** Discord message bhejne ke foran baad crash ho to wahi message dobara ja sakta hai.
+**Had:** Discord message bhejne ke foran baad crash ho, ya Discord ka jawab waqt par na aaye, to wahi message (kabhi ticket bhi) dobara ja sakta hai.
 
 ## Purane JSON se migration
 

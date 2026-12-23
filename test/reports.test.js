@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import os from "node:os";
 import path from "node:path";
 import { before, test } from "node:test";
 import { AuditLog, Task } from "../src/models/index.js";
@@ -47,6 +48,23 @@ test("wrong dates and time zones are refused", () => {
   process.env.REPORT_TIMEZONE = "Mars/Base";
   assert.throws(reportZone, { code: "TIMEZONE_INVALID" });
   delete process.env.REPORT_TIMEZONE;
+});
+
+test("local paths in every form are hidden, normal text stays", () => {
+  const home = os.homedir();
+  for (const p of ["/c/Users/Name/app/a.log", "/mnt/c/Users/Name/a", "\\\\PC\\Users\\Name\\a", "file:///home/name/a", "/home/name/a", "C:\\work\\a.log", home + path.sep + "a.log", home.replaceAll("\\", "/")])
+    assert.equal(clean(`see ${p} now`), "see [local path] now", p);
+  for (const s of ["https://github.com/home/users/pull/3", "src/home/page.js", "and/or 5/6"]) assert.equal(clean(s), s);
+});
+test("a merge counts on the day it happened, not when it was noticed", async () => {
+  const p = await newProject();
+  const t = await addTask(p, "Late notice", [
+    ["2026-03-10T05:00:00Z", { to: "in_progress" }],
+    ["2026-03-11T05:00:00Z", { to: "merged" }],
+  ], { merged_at: new Date("2026-03-10T07:00:00Z") });
+  const tenth = await one(p, "2026-03-10");
+  assert.deepEqual([numbers(tenth.merged), tenth.in_progress, tenth.development.average_ms], [[t.number], [], 2 * 3600_000]);
+  assert.deepEqual((await one(p, "2026-03-11")).merged, []);
 });
 
 test("a past report keeps the state of that day after the task moved on", async () => {

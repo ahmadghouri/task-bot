@@ -109,7 +109,12 @@ export async function handler({ project_dir, branch: wanted, reopen, checkout_he
   const notes = await syncMerged(ctx);
   let task = await findById(_id);
   if (reopen && task.status === "cancelled")
-    task = await transition(task, "in_progress", { unset: { pr_url: 1, pr_draft: 1, tests_verified: 1 }, inc: { reopened: 1 }, note: "Dobara khola gaya" });
+    task = await transition(task, "in_progress", {
+      set: { reopened_at: new Date() },
+      unset: { pr_url: 1, pr_draft: 1, pr_state: 1, review: 1, ci: 1, tests_verified: 1, tests_summary: 1 },
+      inc: { reopened: 1 },
+      note: "Dobara khola gaya",
+    });
   if (task.active && task.status !== "planning") {
     if (!task.worktree || !samePath(task.worktree, place)) task = await record(task, { set: { worktree: place }, note: `Kaam ka folder: ${place}` });
     const warning = task.base && (await conflictNote(place, task));

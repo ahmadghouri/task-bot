@@ -1,5 +1,8 @@
+import { fileSettings } from "./env.js";
+
 // Removes likely secrets before text leaves this PC (GitHub, Discord) or reaches the agent.
-const NAME = "[\\w-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)[\\w-]*";
+// The lengths are bounded: with "*" a long hyphenated line takes seconds.
+const NAME = "[\\w-]{0,60}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)[\\w-]{0,60}";
 const HIDDEN = "[REDACTED]";
 const RULES = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, HIDDEN],
@@ -17,20 +20,25 @@ const RULES = [
 
 function envSecrets() {
   const name = new RegExp(`^${NAME}$|WEBHOOK`, "i");
-  return Object.entries(process.env)
+  return [...Object.entries(process.env), ...Object.entries(fileSettings())]
     .filter(([k, v]) => v && v.length >= 8 && name.test(k))
-    .map(([, v]) => v);
+    .map(([, v]) => v)
+    .sort((a, b) => b.length - a.length); // a secret that contains another one goes first
 }
 
 export function redact(value) {
+  return hide(value, envSecrets());
+}
+
+function hide(value, secrets) {
   if (typeof value === "string") {
     let s = value;
-    for (const secret of envSecrets()) s = s.split(secret).join(HIDDEN);
+    for (const secret of secrets) s = s.split(secret).join(HIDDEN);
     for (const [re, to] of RULES) s = s.replace(re, to);
     return s;
   }
-  if (Array.isArray(value)) return value.map(redact);
+  if (Array.isArray(value)) return value.map((v) => hide(v, secrets));
   if (value && typeof value === "object")
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redact(v)]));
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, hide(v, secrets)]));
   return value;
 }

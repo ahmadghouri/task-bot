@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CI, REVIEW } from "../cards/task-card.js";
 import { hasOwnWorktree } from "../git/worktrees.js";
 import { currentBranch } from "../repo.js";
 import { countPending, lastFailed } from "../repositories/notifications.js";
@@ -14,10 +15,12 @@ export const config = {
   inputSchema: { project_dir: projectDir, page: z.number().int().min(1).default(1).describe("20 tasks fi page") },
 };
 
+const github = (t) => (t.active ? `${REVIEW[t.review] ? ` Review: ${REVIEW[t.review]}` : ""}${t.ci ? ` CI: ${CI[t.ci.state]}` : ""}` : "");
+
 function line(t, current) {
   const from = t.started_at || t.created_at;
   const time = humanDuration((t.finished_at || Date.now()) - from);
-  return `${t.branch === current ? "👉" : "  "} TB-${t.number} #${t.issue ?? "-"} [${t.status}${t.pr_draft && t.active ? ", draft" : ""}] ${t.title} (${t.branch ?? "branch nahi bani"}) ⏱️ ${time}${t.pr_url ? " PR: " + t.pr_url : ""}${hasOwnWorktree(t) ? `\n     📁 ${t.worktree}` : ""}`;
+  return `${t.branch === current ? "👉" : "  "} TB-${t.number} #${t.issue ?? "-"} [${t.status}${t.pr_draft && t.active ? ", draft" : ""}] ${t.title} (${t.branch ?? "branch nahi bani"}) ⏱️ ${time}${t.pr_url ? " PR: " + t.pr_url : ""}${github(t)}${hasOwnWorktree(t) ? `\n     📁 ${t.worktree}` : ""}`;
 }
 
 export async function handler({ project_dir, page }, meta) {

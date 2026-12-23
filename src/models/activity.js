@@ -5,7 +5,7 @@ import { APPEND_ONLY, define, lease, Mixed, ObjectId, project, task } from "./sh
 export const TaskEvent = define("TaskEvent", "task_events", {
   project, task,
   seq: { type: Number, required: true },
-  type: { type: String, enum: ["created", "status", "progress", "linked", "imported", "cleanup", "handover"], required: true },
+  type: { type: String, enum: ["created", "status", "progress", "linked", "imported", "cleanup", "handover", "github"], required: true },
   from: { type: String, enum: STATUSES },
   to: { type: String, enum: STATUSES },
   note: { type: String, maxlength: 5000 },
@@ -14,7 +14,9 @@ export const TaskEvent = define("TaskEvent", "task_events", {
 export const NotificationJob = define("NotificationJob", "notification_jobs", {
   project, task,
   seq: { type: Number, required: true },
-  payload: { type: Mixed, required: true }, // already redacted
+  kind: { type: String, enum: ["message", "card"], default: "message" },
+  payload: { type: Mixed, required() { return this.kind !== "card"; } }, // already redacted; a card is built when it is sent
+  card_version: Number, // task version the card must show
   status: { type: String, enum: ["pending", "sent", "failed"], default: "pending" },
   attempts: { type: Number, default: 0 },
   next_attempt_at: { type: Date, default: Date.now },

@@ -1,5 +1,6 @@
 // Collects one report as plain data. The Markdown formatter, the Discord bot and (Phase 6) the dashboard use it.
 // Everything comes from history and timestamps, never from today's status, so a past report stays the same.
+// One exception: a merge counts on the day it happened on GitHub, even when Task Bot noticed it later.
 import { AgentSession, AuditLog, Project, Task, TaskEvent, TestRun } from "../models/index.js";
 import { blockedReason, isFirstPublish, PR_NOTE, statesAt } from "../repositories/events.js";
 import { clean } from "./text.js";
@@ -12,7 +13,7 @@ const GROUPS = { in_progress: "in_progress", testing: "in_progress", testing_fai
 function findTasks(project, { start, end }) {
   const created_at = { $lt: end };
   return Task.find({ $or: [{ project, active: true, created_at }, { project, active: false, updated_at: { $gte: start }, created_at }] })
-    .select("project number title issue issue_url pr_url started_at created_at").sort({ updated_at: -1 }).limit(MAX_TASKS + 1).lean();
+    .select("project number title issue issue_url pr_url started_at created_at merged_at").sort({ updated_at: -1 }).limit(MAX_TASKS + 1).lean();
 }
 
 const findChanges = (project, created_at) =>
@@ -88,10 +89,17 @@ export async function collectReport({ period, projects: ids, now = new Date() })
   const item = (t) => ({ id: String(t._id), number: t.number, title: clean(t.title, 200), issue: t.issue ?? null, issue_url: t.issue_url ?? null });
   const begun = (t) => t.started_at || t.created_at;
 
+  const addMerged = (r, t, at) => {
+    const elapsed_ms = span(begun(t), states.get(String(t._id))?.review_at || at);
+    r.merged.push({ ...item(t), at, pr_url: t.pr_url ?? null, elapsed_ms });
+    if (elapsed_ms !== null) { r.development.tasks++; r.development.total_ms += elapsed_ms; }
+  };
+
   for (const t of tasks) {
     const s = states.get(String(t._id));
+    if (t.merged_at >= start && t.merged_at < end) addMerged(of.get(String(t.project)), t, t.merged_at);
     const group = GROUPS[s?.status];
-    if (!group) continue;
+    if (!group || (t.merged_at && t.merged_at < end)) continue;
     of.get(String(t.project))[group].push({
       ...item(t), status: s.status, since: s.since,
       ...(group === "in_progress" && { elapsed_ms: span(begun(t), asOf) }),
@@ -104,11 +112,7 @@ export async function collectReport({ period, projects: ids, now = new Date() })
     if (!t) continue;
     const r = of.get(String(t.project));
     if (e.type === "status" && e.to === "completed") r.completed.push({ ...item(t), at: e.created_at });
-    if (e.type === "status" && e.to === "merged") {
-      const elapsed_ms = span(begun(t), states.get(String(t._id)).review_at || e.created_at);
-      r.merged.push({ ...item(t), at: e.created_at, pr_url: t.pr_url ?? null, elapsed_ms });
-      if (elapsed_ms !== null) { r.development.tasks++; r.development.total_ms += elapsed_ms; }
-    }
+    if (e.type === "status" && e.to === "merged" && !t.merged_at) addMerged(r, t, e.created_at); // records without the real time
     // A cancelled task can be reopened; only the last cancellation counts, and only if it still held at the end.
     const last = states.get(String(t._id));
     if (e.to === "cancelled" && last?.status === "cancelled" && last.seq === e.seq) r.cancelled.push({ ...item(t), at: e.created_at });
@@ -124,6 +128,7 @@ export async function collectReport({ period, projects: ids, now = new Date() })
     all.runs += c.runs; all.passed += c.passed; all.failed += failed;
   }
   for (const r of reports) {
+    r.merged.sort((a, b) => a.at - b.at);
     r.activity.agents = byClient(calls.filter((c) => String(c.project) === r.id));
     if (r.development.tasks) r.development.average_ms = Math.round(r.development.total_ms / r.development.tasks);
   }
