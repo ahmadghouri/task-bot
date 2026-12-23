@@ -8,20 +8,22 @@ AI agent (Claude Code / Codex / Cursor) ko task do → bot GitHub issue + branch
 |---|---|
 | `start_task` | Issue + checklist + labels, feature branch (`feat/12-title`), Discord ticket. Duplicate issue/branch khud rokta hai; same title ka open issue ho to usay reuse karta hai |
 | `update_task` | Issue comment + Discord update, checklist tick, `status`: blocked / in_progress |
-| `finish_task` | Project ke tests chalata hai (fail → PR block, set nahi → draft PR), push + PR (`Closes #N`) + Discord "review ready" + duration |
+| `run_task_checks` | Lint, typecheck, test, build chalata hai. Status nahi badalta, PR nahi banata |
+| `finish_task` | Merge conflict check, sab checks (fail → PR block), push + PR (`Closes #N`) + Discord |
 | `resume_task` | Agent restart ke baad task wapas uthao — bachi checklist, status, agla qadam. Record na ho to issue se rebuild. `reopen: true` cancelled task kholta hai |
 | `task_status` | Sab tasks ki list + durations; merged PRs ka Discord status sync |
 | `setup_project` | Naye project mein pura workflow install (templates + hooks + pre-push block + test command) |
+| `cleanup_task` | Merged task ka worktree aur local branch hatata hai. Pehle sirf dikhata hai; `confirm: true` par hatata hai. Remote branch nahi chherta |
 
 ## Hifazat (guards)
 
 - **Claude Code hook** (`src/guard.js`): `main`, `master`, base branch aur `protected_branches` par file edits, commits aur aam shell writes block. Har branch par force-push, `gh pr merge`, zabardasti branch delete aur hook bypass block.
 - **Git pre-push hook**: terminal se bhi in branches par direct push block. Husky jaise apne hooks folder wale projects mein install **nahi** hota; `setup_project` saaf bata deta hai.
-- **Tests**: sirf `.taskbot.json` ka `test_command` PR ko "ready" karta hai. Fail → PR nahi banta. Set nahi → PR sirf **draft**.
+- **Checks**: sirf `.taskbot.json` ke checks PR ko "ready" karte hain. Koi fail → PR nahi banta. `test` set nahi → PR sirf **draft**. Fail check user ki likhi ijazat se guzar sakta hai, lekin PR mein FAIL hi likha aata hai.
 - **Secrets**: GitHub/Discord par jane wale text se passwords/tokens chhupaye jate hain. Test ka output Discord par jata hi nahi.
 - **Records**: MongoDB mein ([docs/DATABASE.md](docs/DATABASE.md)). Database band ho to bot ruk kar batata hai, GitHub par kuch adhoora nahi banata.
 
-**Had:** hook command parhta hai, sandbox nahi hai. Koi script ya `npm run` phir bhi file likh ya push kar sakta hai, aur Codex/Cursor par Claude ka hook chalta hi nahi. Pakki hifazat GitHub ki branch protection hai (bot usay khud nahi badalta).
+**Had:** hook command parhta hai, sandbox nahi hai. Koi script ya `npm run` phir bhi file likh ya push kar sakta hai, aur Codex/Cursor par Claude ka hook chalta hi nahi. Pakki hifazat GitHub ki branch protection hai (bot usay khud nahi badalta). Test command pehli dafa `setup_project` se set hoti hai, is liye setup ke baad `.taskbot.json` ek dafa khud dekh lein: agent ghalat command (e.g. `exit 0`) de sakta hai.
 
 ## Setup (ek dafa)
 
@@ -41,8 +43,22 @@ Ye `CLAUDE.local.md`, `AGENTS.md`, `.taskbot.json`, Claude hook aur pre-push hoo
 ### `.taskbot.json` (sirf user badle)
 
 ```json
-{ "base_branch": "develop", "test_command": "npm test", "protected_branches": ["staging"] }
+{
+  "base_branch": "develop",
+  "protected_branches": ["staging"],
+  "checks": { "lint": "npm run lint", "typecheck": "npx tsc --noEmit", "test": "npm test", "build": "npm run build" },
+  "setup_command": "npm ci",
+  "allow_failures": [{ "check": "lint", "reason": "purane errors", "until": "2027-01-31" }]
+}
 ```
+
+- `checks`: `setup_project` khud dhoond kar likhta hai. Purana `test_command` bhi chalta hai.
+- `setup_command`: set ho to bot fail hone wala check base branch par bhi chala kar batata hai ke failure naya hai ya pehle se tha.
+- `allow_failures`: user ki ijazat, wajah aur aakhri tareekh ke saath.
+
+## Kai agents ek saath
+
+`start_task` ko `worktree: true` do: task `<repo>-worktrees/<issue>-<naam>` folder mein khulta hai aur aap ka mojooda folder waisa hi rehta hai. Us folder mein dependencies khud install karni hoti hain, aur `.env` copy nahi hoti. Git 2.38 ya naya chahiye.
 
 ## Zaruri baatein
 

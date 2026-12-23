@@ -90,6 +90,16 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - Plan mein MongoDB aur shadcn/ui rules: [docs/PLAN.md](docs/PLAN.md)
 - Local branch `phase-2`. Push nahi hua
 
+### v2.3 — Phase 3: quality checks aur worktrees
+- Lint, typecheck, test, build khud detect; PR se pehle sab chalte hain; naya tool `run_task_checks`
+- Fail check base branch par bhi fail hai ya nahi (`setup_command` set ho to)
+- User ki manzoor ki hui failures (`allow_failures`), PR mein saaf likhi hui
+- `start_task` `worktree: true`: har agent ka alag folder
+- Merge conflict PR se pehle pakra jata hai
+- `cleanup_task`: merged task ki safe safai; `hotfix` branch
+- **Kamzori:** pehli test command agent `setup_project` se set kar sakta hai, is liye `.taskbot.json` ek dafa khud dekhein
+- Tests: 188 pass, nakli GitHub/Discord par
+
 ### Baqi kaam (pending)
-- [ ] Asli GitHub/Discord par test (`.env` mein webhook URL)
-- [ ] Phase 3: worktrees, quality gates, merge conflicts
+- [ ] Asli GitHub/Discord par test (ijazat aur webhook URL chahiye)
+- [ ] Phase 4: webhooks, Discord sync, reports

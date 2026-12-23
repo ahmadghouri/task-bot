@@ -15,7 +15,7 @@ Har repo ki `.git/taskbot-state.json` mein tasks aur Discord queue, lock files k
 | `task_events` | Status history, progress | task + seq | Har task change |
 | `notification_jobs` | Discord queue | task + seq | Har task change, worker |
 | `operations` | Issue/PR banane ka record | `key` | start, finish |
-| `test_runs` | Command, exit code, waqt, commit | | finish |
+| `test_runs` | Check, command, exit code, waqt, commit, pass/fail ginti | | finish, run_task_checks |
 | `agent_sessions` | Kaunsa agent, aakhri baar kab | | Har tool |
 | `audit_logs` | Har tool call ka nateeja | | Har tool |
 | `webhook_events` | | `delivery_id` | Phase 4 |
