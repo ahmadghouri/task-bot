@@ -5,7 +5,7 @@ import { APPEND_ONLY, define, lease, Mixed, ObjectId, project, task } from "./sh
 export const TaskEvent = define("TaskEvent", "task_events", {
   project, task,
   seq: { type: Number, required: true },
-  type: { type: String, enum: ["created", "status", "progress", "linked", "imported", "cleanup", "handover", "github"], required: true },
+  type: { type: String, enum: ["created", "status", "progress", "linked", "imported", "cleanup", "handover", "github", "takeover"], required: true },
   from: { type: String, enum: STATUSES },
   to: { type: String, enum: STATUSES },
   note: { type: String, maxlength: 5000 },
