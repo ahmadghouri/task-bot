@@ -67,6 +67,8 @@ const outcome = (r) => (r.note ? { status: "failed", last_error: r.note } : { st
 async function messageDone(session, job, sentTask, r) {
   await NotificationJob.updateOne({ _id: job._id }, { $inc: { attempts: 1 }, $set: outcome(r) }, { session });
   if (!r.discord) return;
+  // The message opened the thread again, so a card that Discord refused while it was archived gets another chance.
+  await NotificationJob.updateOne({ task: job.task, seq: CARD_SEQ, status: "failed" }, { $set: { status: "pending", attempts: 0, next_attempt_at: new Date() } }, { session });
   const { message_id, ...ticket } = r.discord;
   const discord = { ...ticket, ...(job.payload.card && message_id && { message_id }) };
   const set = Object.fromEntries(Object.entries(discord).map(([k, v]) => [`discord.${k}`, v]));

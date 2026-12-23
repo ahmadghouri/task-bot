@@ -12,7 +12,7 @@ export async function runReport(kind, { project_dir, date, all_projects }, meta 
   if (all_projects) await connectDb();
   else {
     const ctx = await openProject(project_dir, meta);
-    if (period.end > new Date()) await syncMerged(ctx); // a PR merged on GitHub may not be recorded yet
+    await syncMerged(ctx); // a PR merged on GitHub may not be recorded yet, also one from a past period
     projects = [ctx.project._id];
   }
   return formatReport(await collectReport({ period, projects }));

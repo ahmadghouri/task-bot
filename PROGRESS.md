@@ -106,6 +106,7 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - Daily/weekly English reports: do naye tools aur `npm run report`
 - Optional Discord bot, 7 commands, sirf ijazat wale users aur channels
 - `update_task` ab cancelled task ko chupke se nahi kholta; is ke liye `resume_task` reopen
+- Alag security review: 10 bugs, 9 theek (report mein merge ki sahi tareekh, haath se khola PR, CI ka ghalat pass, lambe text par atakna, folder paths). 10wan (Discord message kabhi do dafa) docs mein likha hai
 - Security: `.env` file mein likhe secrets bhi ab output se chhupte hain (pehle sirf PC ke environment wale)
 - **Ghalti jo hui aur theek ki:** banate waqt test ki kharabi se 3 dafa asli `gh` chala, sirf farzi repos (`x/demoN`) parhne ke liye. Kuch likha nahi gaya. Ab wo test asli GitHub tak pohanch hi nahi sakta
 - Tests: 232 pass, nakli GitHub/Discord par

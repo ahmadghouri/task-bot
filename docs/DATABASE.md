@@ -42,7 +42,7 @@ backlog → planning → in_progress → testing → review → merged → compl
 - **Secrets:** webhook URL aur `MONGO_URI` sirf `.env` mein. Test ka output database mein save nahi hota.
 - **Webhooks:** event sirf batata hai ke task dekho; bot asli halat GitHub se poochta hai. Is liye late, dobara ya ulti tarteeb wala event nuqsan nahi karta.
 
-**Had:** Discord message bhejne ke foran baad crash ho to wahi message dobara ja sakta hai.
+**Had:** Discord message bhejne ke foran baad crash ho, ya Discord ka jawab waqt par na aaye, to wahi message (kabhi ticket bhi) dobara ja sakta hai.
 
 ## Purane JSON se migration
 

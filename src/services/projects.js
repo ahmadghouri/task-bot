@@ -12,7 +12,7 @@ import { recoverStuckTasks } from "./recovery.js";
 // Same GitHub repo = same project, whichever clone or worktree is used. Credentials in the URL are dropped.
 export function projectKey(origin, commonDir) {
   const m = origin.match(/^(?:[a-z+]+:\/\/)(?:[^@/]*@)?([^/:]+)(?::\d+)?\/(.+)$/i) || origin.match(/^(?:[^@/\\]+@)([^:/\\]+):(.+)$/);
-  if (m) return `${m[1]}/${m[2]}`.replace(/\/+$/, "").replace(/\.git$/i, "").toLowerCase();
+  if (m) return `${m[1].replace(/^ssh\.github\.com$/i, "github.com")}/${m[2]}`.replace(/\/+$/, "").replace(/\.git$/i, "").toLowerCase();
   return `local:${(origin || commonDir).replace(/\\/g, "/")}`;
 }
 
