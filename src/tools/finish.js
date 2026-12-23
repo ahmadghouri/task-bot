@@ -34,6 +34,7 @@ async function blockPr(task, checked) {
   const names = failedNames(checked.blocking);
   // The output is not stored or sent: it can hold secrets that no filter recognises.
   await transition(task, "testing_failed", {
+    set: { tests_summary: redact(forCard(checked)), tests_verified: false },
     note: forHistory(checked),
     notify: {
       embed: {
@@ -118,9 +119,12 @@ async function finish(repo, task, { summary, draft, agentCommand }) {
       body: `Closes #${task.issue}\n\n## Summary\n${summary}\n\n## Tests\n${tests}\n\n${await changesSection(root, task.base)}⏱️ Duration: ${duration}`,
     });
 
+    const head = (await git(root, "rev-parse", "HEAD")).out;
+    const { ci } = await findById(task._id); // a webhook may already have stored the result for the new commit
     // A draft is not ready for review, so the task stays in progress.
     current = await advance(current, asDraft ? "in_progress" : "review", {
-      set: { pr_url: url, pr_draft: asDraft, tests_verified: checked.verified, finished_at: new Date() },
+      set: { pr_url: url, pr_draft: asDraft, pr_state: "OPEN", tests_verified: checked.verified, tests_summary: redact(forCard(checked)), finished_at: new Date() },
+      ...(ci && ci.sha !== head && { unset: { ci: 1 } }),
       note: `PR ${url}${asDraft ? " (draft)" : ""}${allowedFailures && `. ${allowedFailures}`}`,
       notify: {
         embed: {

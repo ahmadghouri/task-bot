@@ -18,6 +18,25 @@ export async function applyLabels(root, issue, labels) {
   return applied;
 }
 
+// where: { cwd } inside a clone, or { repo } ("github.com/owner/name") when there is none.
+async function view(kind, ref, fields, { cwd, repo }) {
+  const r = await ghRetry(cwd, kind, "view", String(ref), ...(repo ? ["--repo", repo] : []), "--json", fields);
+  try {
+    if (r.ok) return JSON.parse(r.out);
+  } catch {}
+  throw new BotError("GITHUB_UNAVAILABLE", `GitHub se ${kind} ki halat nahi mili:\n${r.out}`);
+}
+
+export const viewIssue = (number, where) => view("issue", number, "state,closedAt,updatedAt", where);
+
+const PR_FIELDS = "state,isDraft,mergedAt,updatedAt,headRefOid,reviewDecision,reviews";
+export const viewPr = (url, where) =>
+  view("pr", url, `${PR_FIELDS},statusCheckRollup`, where).catch((e) => {
+    // A token without access to checks must not hide a merge.
+    if (!/not accessible|statusCheckRollup/i.test(e.message)) throw e;
+    return view("pr", url, PR_FIELDS, where);
+  });
+
 const PAGE = 200;
 
 // A failed lookup must stop the task: treating it as "not found" creates duplicates.
@@ -67,12 +86,19 @@ export function mergeIssueBody(existing, { description, checklist, branch, agent
   return `${human ? human + "\n\n" : ""}${START}\n${parts.join("\n\n")}\n${END}`;
 }
 
+const label = (line) => titleKey(line.replace(/^\s*[-*] \[[ xX]\]\s*/, ""));
+
+// The items of the task's checklist that are ticked in the issue, by the bot or by a person.
+export function doneItems(body, checklist) {
+  const ticked = new Set(body.split("\n").filter((l) => /^\s*[-*] \[[xX]\]/.test(l)).map(label));
+  return checklist.filter((item) => ticked.has(titleKey(item)));
+}
+
 // Ticks at most one line per item; an item that fits several lines is left for the agent to spell out.
 export function tickItems(body, items) {
   const lines = body.split("\n");
   const ticked = [];
   const unmatched = [];
-  const label = (l) => titleKey(l.replace(/^\s*[-*] \[[ xX]\]\s*/, ""));
   for (const item of items) {
     const key = titleKey(item);
     if (!key) continue;

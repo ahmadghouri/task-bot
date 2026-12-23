@@ -1,13 +1,27 @@
+import { taskCard } from "../cards/task-card.js";
 import { inTransaction } from "../db/connection.js";
 import { withLease } from "../db/lease.js";
-import { send } from "../discord.js";
+import { editCard, send } from "../discord.js";
 import { setting } from "../env.js";
-import { NotificationJob, Task } from "../models/index.js";
-import { countPending, nextFor, tasksWithDueJobs } from "../repositories/notifications.js";
+import { NotificationJob, Project, Task } from "../models/index.js";
+import { redact } from "../redact.js";
+import { CARD_SEQ, countPending, nextFor, tasksWithDueJobs } from "../repositories/notifications.js";
 import { findById } from "../repositories/tasks.js";
 
 const MAX_DELAY = 60 * 60_000;
 export const retryDelay = (attempts) => Math.round(Math.min(15_000 * 2 ** attempts, MAX_DELAY) * (0.8 + Math.random() * 0.2));
+
+// One card job per task, used again for every change: updates never pile up, the last state is what gets sent.
+export async function queueCard(session, task) {
+  const key = { task: task._id, seq: CARD_SEQ };
+  const waiting = await NotificationJob.updateOne({ ...key, status: "pending" }, { $set: { card_version: task.version } }, { session });
+  if (waiting.matchedCount) return; // keeps its backoff
+  await NotificationJob.updateOne(
+    key,
+    { $set: { status: "pending", card_version: task.version, attempts: 0, next_attempt_at: new Date() }, $unset: { last_error: 1 }, $setOnInsert: { project: task.project, kind: "card" } },
+    { session, upsert: true }
+  );
+}
 
 // Messages of one task go out one by one and in order, so they stay in one ticket.
 // force: a tool call tries at once; the worker respects the backoff.
@@ -26,18 +40,45 @@ async function drain(taskId, force) {
     const job = await nextFor(taskId);
     if (!job) return rejected || "done";
     if (!force && job.next_attempt_at > new Date()) return "queue mein hai";
-    const r = await send(await findById(taskId), job.payload);
+    const task = await findById(taskId);
+    const r = job.kind === "card" ? await updateCard(task) : await send(task, await payloadOf(job, task));
     if (r.retryLater) {
       await NotificationJob.updateOne({ _id: job._id }, { $inc: { attempts: 1 }, $set: { last_error: r.note, next_attempt_at: new Date(Date.now() + retryDelay(job.attempts)) } });
-      return `${r.note}. ${await countPending({ task: taskId })} message queue mein, khud dobara try hoga`;
+      const left = await countPending({ task: taskId });
+      return `${r.note}. ${left ? `${left} message` : "Card ka update"} queue mein, khud dobara try hoga`;
     }
     if (r.note) rejected = r.note;
-    await inTransaction(async (session) => {
-      const result = r.note ? { status: "failed", last_error: r.note } : { status: "sent", sent_at: new Date() };
-      await NotificationJob.updateOne({ _id: job._id }, { $inc: { attempts: 1 }, $set: result }, { session });
-      if (r.discord) await Task.updateOne({ _id: taskId }, { $set: { discord: r.discord } }, { session });
-    });
+    await inTransaction((session) => (job.kind === "card" ? cardDone(session, job, r) : messageDone(session, job, task, r)));
   }
+}
+
+async function cardOf(task) {
+  const project = await Project.findById(task.project).select("name").lean();
+  return redact(taskCard(task, project.name));
+}
+
+// The first message carries no card of its own: it is built when it is sent, so a delay never shows an old state.
+const payloadOf = async ({ payload }, task) => (payload.card ? { ...payload, embed: await cardOf(task) } : payload);
+
+const updateCard = async (task) => (task.discord?.message_id ? editCard(task, await cardOf(task)) : {});
+
+const outcome = (r) => (r.note ? { status: "failed", last_error: r.note } : { status: "sent", sent_at: new Date() });
+
+async function messageDone(session, job, sentTask, r) {
+  await NotificationJob.updateOne({ _id: job._id }, { $inc: { attempts: 1 }, $set: outcome(r) }, { session });
+  if (!r.discord) return;
+  const { message_id, ...ticket } = r.discord;
+  const discord = { ...ticket, ...(job.payload.card && message_id && { message_id }) };
+  const set = Object.fromEntries(Object.entries(discord).map(([k, v]) => [`discord.${k}`, v]));
+  const now = await Task.findOneAndUpdate({ _id: sentTask._id }, { $set: set }, { session, returnDocument: "after" }).lean();
+  // A change made while the first card was on its way could not know its id yet.
+  if (discord.message_id && now.version !== sentTask.version) await queueCard(session, now);
+}
+
+async function cardDone(session, job, r) {
+  // A newer version was asked for in the meantime: the job stays pending and runs again.
+  await NotificationJob.updateOne({ _id: job._id, card_version: job.card_version }, { $inc: { attempts: 1 }, $set: outcome(r) }, { session });
+  if (r.gone) await Task.updateOne({ _id: job.task }, { $unset: { "discord.message_id": 1 } }, { session });
 }
 
 export async function deliverDue() {

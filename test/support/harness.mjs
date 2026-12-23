@@ -63,7 +63,7 @@ export function makeRepo(t, over = {}) {
     db: read,
     edit: (fn) => { const d = read(); fn(d); write(d); },
     tasks: async () => { await db(); return Task.find({ worktree: fs.realpathSync.native(dir).replace(/\\/g, "/") }).sort({ number: 1 }).lean(); },
-    queued: async () => NotificationJob.countDocuments({ status: "pending", task: { $in: (await x.tasks()).map((t) => t._id) } }),
+    queued: async () => NotificationJob.countDocuments({ status: "pending", kind: { $ne: "card" }, task: { $in: (await x.tasks()).map((t) => t._id) } }),
     commit: (name = "f" + Math.random()) => { fs.writeFileSync(path.join(dir, name), "x"); git(dir, "add", "-A"); git(dir, "commit", "-qm", name); },
     configure: (cfg) => { fs.appendFileSync(path.join(dir, ".git", "info", "exclude"), "/.taskbot.json\n"); fs.writeFileSync(path.join(dir, ".taskbot.json"), JSON.stringify(cfg)); },
     server: async (env = {}, cwd) => {

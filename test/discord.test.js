@@ -40,6 +40,21 @@ test("text channel works without threads; a bad webhook keeps the message", asyn
   assert.match((await s.call("update_task", { note: "n" })).text, /webhook check/);
   assert.equal(await x.queued(), 1);
 });
+test("the first card follows the task: checklist, tests, PR and status", async (t) => {
+  const x = makeRepo(t), s = await x.server();
+  const card = () => Object.fromEntries(x.db().discord.edits.at(-1).embeds[0].fields.map((f) => [f.name, f.value]));
+  x.configure({ test_command: "exit 0" });
+  await s.start();
+  await s.call("update_task", { note: "n", completed_items: ["one"] });
+  assert.equal(card()["Acceptance criteria"], "✅ one\n⬜ two");
+  x.commit();
+  await s.call("finish_task", { summary: "s" });
+  assert.deepEqual([card().Status, card().Tests], ["🟣 Review", "Tests: ✅ passed"]);
+  assert.match(card()["Pull Request"], /pull\/100/);
+  assert.ok(x.db().discord.edits.every((e) => e.id === "M1" && e.thread === "T1"));
+  x.edit((d) => { Object.assign(d.prs[0], { reviewDecision: "APPROVED", headRefOid: "c".repeat(40), statusCheckRollup: [{ name: "ci", status: "COMPLETED", conclusion: "FAILURE" }] }); });
+  assert.match((await s.call("task_status")).text, /Review: ✅ Approved CI: ❌ Failed/); // without any webhook
+});
 test("a rejected message does not block the next ones", async (t) => {
   const x = makeRepo(t), s = await x.server();
   await s.start();
