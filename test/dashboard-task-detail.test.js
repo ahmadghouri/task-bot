@@ -15,6 +15,7 @@ const ids = (task) => ({ project: task.project, task: task._id });
 const addJob = (task, seq, extra) => NotificationJob.collection.insertOne({ ...ids(task), seq, payload: { title: "PAYLOAD" }, attempts: 1, updated_at: at(9), ...extra });
 const addOp = (task, key, extra) => Operation.collection.insertOne({ ...ids(task), key: `${task._id}:${key}`, type: "pr_create", attempts: 2, updated_at: at(9), ...extra });
 const addMemory = (task, hour, extra) => TaskMemory.collection.insertOne({ ...ids(task), kind: "decision", text: "x", created_at: at(hour), ...extra });
+const NONE = { runs: 0, passed: 0, failed: 0 };
 const outcome = (p) => p.then(() => "resolved", (e) => ({ code: e.code, message: e.message }));
 
 test("main facts of a merged task", async () => {
@@ -24,7 +25,7 @@ test("main facts of a merged task", async () => {
   ], {
     started_at: at(6), merged_at: at(10), priority: "high", description: "First\r\n\r\n  - indented", checklist: ["one"], labels: ["enhancement"], base: "main", worktree: "C:/Users/someone/shop",
     issue_url: "https://github.com/x/shop/issues/4", pr_url: "https://github.com/x/shop/pull/7", pr_draft: false,
-    review: "approved", ci: { state: "passed", sha: "abc1234" }, parent: "unknown field",
+    review: "approved", ci: { state: "passed", sha: "abc1234" }, parent: "not an id", depends_on: "x", unknown: 1,
   });
   const r = await taskDetail(access(p), { id: String(t._id) });
   assert.deepEqual([r.id, r.number, r.title, r.type, r.priority, r.agent, r.status, r.active], [String(t._id), t.number, "Add login", "feat", "high", "Codex", "merged", false]);
@@ -36,8 +37,9 @@ test("main facts of a merged task", async () => {
   assert.deepEqual(r.durations, { development_ms: 2 * 3600_000, development_running: false, status_since: at(10).toISOString(), status_ms: null });
   assert.deepEqual([r.started_at, r.completed_at, r.token_usage], [at(6).toISOString(), null, null]);
   assert.deepEqual(JSON.parse(JSON.stringify(r)), r, "plain JSON");
-  for (const key of ["worktree", "parent", "leases", "discord", "title_key"]) assert.ok(!(key in r), key);
+  for (const key of ["worktree", "unknown", "leases", "discord", "title_key"]) assert.ok(!(key in r), key);
   assert.doesNotMatch(JSON.stringify(r), /someone/);
+  assert.deepEqual([r.parent, r.depends_on, r.subtasks], [null, { items: [], truncated: false }, { items: [], truncated: false }]);
 });
 
 test("a task with nothing recorded has empty lists and nulls, not invented values", async () => {
@@ -48,11 +50,11 @@ test("a task with nothing recorded has empty lists and nulls, not invented value
   assert.deepEqual([r.description, r.issue, r.pr, r.review, r.ci, r.branch, r.blocked_reason, r.created_at], Array(8).fill(null));
   assert.deepEqual(r.durations, { development_ms: null, development_running: true, status_since: null, status_ms: null });
   assert.deepEqual(r.operation_errors, { items: [], truncated: false });
-  assert.deepEqual(r.notifications, { state: "none", pending: 0, sent: 0, failed: 0, last_sent_at: null, next_attempt_at: null, last_error: null, truncated: false });
+  assert.deepEqual(r.notifications, { state: "none", pending: 0, sent: 0, failed: 0, last_sent_at: null, next_attempt_at: null, last_error: null, card: null, truncated: false });
   const empty = { items: [], total: 0, page: 1, pageSize: 20 };
   assert.deepEqual(await taskHistory(access(p), { id: String(_id) }), empty);
   assert.deepEqual(await taskMemory(access(p), { id: String(_id) }), empty);
-  assert.deepEqual(await taskTestRuns(access(p), { id: String(_id) }), { ...empty, summary: { runs: 0, passed: 0, failed: 0, checks: [], truncated: false } });
+  assert.deepEqual(await taskTestRuns(access(p), { id: String(_id) }), { ...empty, summary: { runs: 0, passed: 0, failed: 0, project_check: NONE, agent_command: NONE, reported: 0, checks: [], truncated: false } });
 });
 
 test("a blocked task runs on and shows its newest reason; a cancelled one stops", async () => {
@@ -81,12 +83,52 @@ test("operation errors and notification state", async () => {
   r = await get();
   assert.deepEqual(r.notifications, {
     state: "pending", pending: 2, sent: 1, failed: 1, last_sent_at: at(6).toISOString(), next_attempt_at: at(11).toISOString(),
-    last_error: { status: "pending", attempts: 1, error: "Discord 503", at: at(9).toISOString() }, truncated: false,
+    last_error: { status: "pending", attempts: 1, error: "Discord 503", at: at(9).toISOString() }, card: null, truncated: false,
   });
   assert.doesNotMatch(JSON.stringify(r), /PAYLOAD|RESULT/);
   for (let i = 0; i < 20; i++) await addOp(t, `more${i}`, { status: "failed" });
   r = await get();
   assert.deepEqual([r.operation_errors.items.length, r.operation_errors.truncated], [20, true]);
+});
+
+test("the card is shown apart from the messages and goes out last", async () => {
+  const p = await newProject();
+  const t = await addTask(p, "T", [[at(5), { to: "in_progress" }]]);
+  const get = async () => (await taskDetail(access(p), { id: String(t._id) })).notifications;
+  await addJob(t, 0, { kind: "card", payload: undefined, card_version: 3, status: "pending", next_attempt_at: at(10), last_error: "Discord 503" });
+  let r = await get();
+  assert.deepEqual([r.state, r.pending, r.last_error, r.next_attempt_at], ["none", 0, null, at(10).toISOString()]);
+  assert.deepEqual(r.card, { status: "pending", last_sent_at: null, last_error: { status: "pending", attempts: 1, error: "Discord 503", at: at(9).toISOString() } });
+  await addJob(t, 1, { status: "sent", sent_at: at(6) });
+  await addJob(t, 2, { status: "pending", next_attempt_at: at(12) });
+  await addJob(t, 3, { status: "pending", next_attempt_at: at(11) });
+  r = await get();
+  assert.deepEqual([r.state, r.pending, r.sent, r.failed, r.next_attempt_at], ["pending", 2, 1, 0, at(12).toISOString()], "message 2 blocks message 3 and the card");
+  await NotificationJob.collection.updateMany({ task: t._id, seq: { $gt: 0 } }, { $set: { status: "sent" } });
+  await NotificationJob.collection.updateOne({ task: t._id, seq: 0 }, { $set: { status: "failed" } });
+  r = await get();
+  assert.deepEqual([r.state, r.failed, r.next_attempt_at, r.card.status], ["sent", 0, null, "failed"]);
+});
+
+test("linked tasks: parent, dependencies and subtasks, only from allowed projects", async () => {
+  const [p, q, hidden] = [await newProject(), await newProject(), await newProject()];
+  const one = [[at(5), { to: "in_progress" }]];
+  const [parent, dep, far, secret] = [await addTask(p, "Parent", one), await addTask(p, "API_TOKEN=abcdef123", one), await addTask(q, "Far", one), await addTask(hidden, "Secret", one)];
+  const t = await addTask(p, "T", one, { parent: parent._id, depends_on: [far._id, secret._id, dep._id, far._id, "x"] });
+  const child = await addTask(p, "Child", one, { parent: t._id });
+  await addTask(hidden, "Hidden child", one, { parent: t._id });
+  const get = (task, ...projects) => taskDetail(access(...projects), { id: String(task._id) });
+  const ref = (x, title = x.title) => ({ id: String(x._id), number: x.number, title, status: "in_progress" });
+  let r = await get(t, p, q);
+  assert.deepEqual(r.parent, ref(parent));
+  assert.deepEqual(r.depends_on, { items: [ref(far), ref(dep, "API_TOKEN=[REDACTED]")], truncated: false });
+  assert.deepEqual(r.subtasks, { items: [ref(child)], truncated: false });
+  assert.deepEqual((await get(t, p)).depends_on.items.map((d) => d.number), [dep.number]);
+  const orphan = await addTask(p, "Orphan", one, { parent: secret._id });
+  assert.equal((await get(orphan, p)).parent, null);
+  for (let i = 0; i < 50; i++) await addTask(p, `Sub ${i}`, one, { parent: t._id });
+  r = await get(t, p);
+  assert.deepEqual([r.subtasks.items.length, r.subtasks.truncated], [50, true]);
 });
 
 test("history is paginated, newest first", async () => {
@@ -111,11 +153,33 @@ test("test runs: page, summary over all of them, no output", async () => {
   assert.deepEqual([r.total, r.items.map((i) => i.check)], [4, ["build", "lint"]]);
   const { id, at: when, ...build } = r.items[0];
   assert.deepEqual(build, {
-    check: "build", command: "API_TOKEN=[REDACTED] npm run build", source: "project", commit: "abc", passed: false, exception: "known", exit_code: 1, timed_out: false,
-    duration_ms: 9, tests_passed: null, tests_failed: null, output_excerpt: null,
+    check: "build", command: "API_TOKEN=[REDACTED] npm run build", verified: true, origin: "project_check", commit: "abc", passed: false, exception: "known", exit_code: 1, timed_out: false,
+    duration_ms: 9, tests_passed: null, tests_failed: null, reported_by: null, note: null, output_excerpt: null,
   });
   assert.deepEqual([r.summary.runs, r.summary.passed, r.summary.failed], [4, 2, 2]);
-  assert.deepEqual(r.summary.checks.find((c) => c.check === "test"), { check: "test", runs: 2, passed: 1, failed: 1, last_passed: false, last_run_at: at(7).toISOString() });
+  assert.deepEqual(r.summary.checks.find((c) => c.check === "test"), { check: "test", verified: true, origin: "project_check", runs: 2, passed: 1, failed: 1, last_passed: false, last_run_at: at(7).toISOString() });
+});
+
+test("reported runs are never counted as results, agent commands are kept apart", async () => {
+  const p = await newProject();
+  const t = await addTask(p, "T", [[at(5), { to: "in_progress" }]]);
+  await addRun(t, at(6), "test", false);
+  const add = (hour, extra) => TestRun.collection.insertOne({ ...ids(t), check: "test", command: "x", passed: true, created_at: at(hour), ...extra });
+  await add(7, { source: "agent", duration_ms: 5 });
+  await add(8, { source: "reported", agent: "Codex", note: "ran API_TOKEN=abcdef123" });
+  await add(9, { source: "added_later" });
+  const { items, summary } = await taskTestRuns(access(p), { id: String(t._id) });
+  assert.deepEqual(items.map((r) => [r.verified, r.origin, r.reported_by, r.note, r.duration_ms]), [
+    [false, "reported", null, null, null], [false, "reported", "Codex", "ran API_TOKEN=[REDACTED]", null], [false, "agent_command", null, null, 5], [true, "project_check", null, null, 5],
+  ]);
+  const [failed, passed] = [{ runs: 1, passed: 0, failed: 1 }, { runs: 1, passed: 1, failed: 0 }];
+  assert.deepEqual(summary, {
+    runs: 2, passed: 1, failed: 1, project_check: failed, agent_command: passed, reported: 2, truncated: false,
+    checks: [
+      { check: "test", verified: true, origin: "project_check", ...failed, last_passed: false, last_run_at: at(6).toISOString() },
+      { check: "test", verified: false, origin: "agent_command", ...passed, last_passed: true, last_run_at: at(7).toISOString() },
+    ],
+  });
 });
 
 test("memory: newest first, filter by kind, unknown kinds are kept, closed entries say by which one", async () => {

@@ -45,7 +45,7 @@ test("checks failing: the newest run of a check decides, allowed failures do not
   await addRun(broken, ago(0.5), undefined, true); // old run without a check name
   await addRun(broken, ago(0.4), "test", false);
   const allowed = await add("Allowed");
-  await TestRun.collection.insertOne({ project: p._id, task: allowed._id, check: "lint", passed: false, exception: "known", created_at: new Date() });
+  await TestRun.collection.insertOne({ project: p._id, task: allowed._id, check: "lint", source: "project", passed: false, exception: "known", created_at: new Date() });
   await add("Status only", "testing_failed");
   await add("CI", "review", { ci: { state: "failed", sha: "abc" } });
   await addRun(await add("Closed", "cancelled"), ago(0.4), "test", false);
@@ -56,6 +56,19 @@ test("checks failing: the newest run of a check decides, allowed failures do not
   assert.deepEqual([f.total, f.truncated], [3, false]);
   const short = (await getOverview(see(p), { limit: 1 })).attention.checks_failing;
   assert.deepEqual([short.items.length, short.total], [1, 3]);
+});
+
+test("results an agent only reports never count and do not fill the window", async () => {
+  const p = await newProject();
+  const reported = (t, passed, n) => TestRun.collection.insertMany(Array.from({ length: n }, () => ({ project: p._id, task: t._id, check: "test", source: "reported", passed, created_at: new Date() })));
+  const good = await addTask(p, "Good", [[ago(1), { to: "in_progress" }]]);
+  await addRun(good, ago(0.5), "test", true);
+  await reported(good, false, 1);
+  const bad = await addTask(p, "Bad", [[ago(1), { to: "in_progress" }]]);
+  await addRun(bad, ago(0.5), "test", false);
+  await reported(bad, true, 25);
+  await reported(await addTask(p, "Only claims", [[ago(1), { to: "in_progress" }]]), false, 1);
+  assert.deepEqual(titles((await getOverview(see(p))).attention.checks_failing), ["Bad"]);
 });
 
 test("activity: newest first, pages do not overlap", async () => {

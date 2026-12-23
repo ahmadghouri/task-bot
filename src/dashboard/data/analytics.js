@@ -38,8 +38,10 @@ const closings = (project, range) =>
   TaskEvent.find({ project, created_at: within(range), type: "status", to: { $in: ["merged", "completed"] } })
     .select("task to created_at").sort({ created_at: -1 }).limit(MAX_ROWS + 1).maxTimeMS(QUERY_MS).lean();
 
+// Only runs Task Bot did itself. A result an agent merely claims ("reported"), or any new source, is not counted.
+const RAN = { $in: ["project", "agent"] };
 const checkRuns = (project, range, buckets) => TestRun.aggregate([
-  { $match: { project, created_at: within(range) } },
+  { $match: { project, created_at: within(range), source: RAN } },
   { $sort: { created_at: -1 } },
   { $limit: MAX_RUNS + 1 },
   { $bucket: { groupBy: "$created_at", boundaries: [...buckets.map((b) => b.start), range.end], output: { runs: { $sum: 1 }, passed: { $sum: { $cond: ["$passed", 1, 0] } } } } },

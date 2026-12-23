@@ -1,8 +1,9 @@
 // Main facts of one task, with its external errors and Discord state. The lists are in task-detail-lists.js.
 import { z } from "zod";
 import { isActive } from "../../domain/status.js";
-import { NotificationJob, Operation, Project } from "../../models/index.js";
+import { Operation, Project } from "../../models/index.js";
 import { blockedReason, statesAt } from "../../repositories/events.js";
+import { linkedTasks, notifications } from "./task-detail-related.js";
 import { bool, idParam, iso, MAX_MS, multiline, num, ofTask, openTask, span, text, webUrl } from "./task-detail-shared.js";
 
 export { taskHistory, taskHistoryParams, taskMemory, taskMemoryParams, taskTestRuns, taskTestRunsParams } from "./task-detail-lists.js";
@@ -10,10 +11,9 @@ export { taskHistory, taskHistoryParams, taskMemory, taskMemoryParams, taskTestR
 export const taskDetailParams = z.strictObject({ id: idParam });
 
 const FIELDS = "project number title description checklist kind priority labels agent status active issue issue_url issue_state branch base " +
-  "pr_url pr_draft pr_state tests_verified review ci reopened created_at updated_at started_at finished_at merged_at completed_at";
+  "pr_url pr_draft pr_state tests_verified review ci reopened parent depends_on created_at updated_at started_at finished_at merged_at completed_at";
 const MAX_TEXT = 20_000;
 const MAX_ITEMS = 100;
-const MAX_JOBS = 1000;
 const MAX_ERRORS = 20;
 const ALWAYS = new Date("9999-01-01"); // the whole history
 
@@ -44,29 +44,11 @@ async function findErrors(task) {
   };
 }
 
-// state: none, pending (something still waits), or the result of the newest message.
-async function notifications(task) {
-  const rows = await NotificationJob.find(ofTask(task)).select("status attempts last_error next_attempt_at sent_at updated_at")
-    .sort({ seq: -1 }).limit(MAX_JOBS + 1).maxTimeMS(MAX_MS).lean();
-  const jobs = rows.slice(0, MAX_JOBS);
-  const count = (status) => jobs.filter((j) => j.status === status).length;
-  const next = jobs.findLast((j) => j.status === "pending"); // the oldest one goes first
-  const wrong = jobs.find((j) => j.last_error && j.status !== "sent");
-  return {
-    state: next ? "pending" : jobs[0]?.status ?? "none",
-    pending: count("pending"), sent: count("sent"), failed: count("failed"),
-    last_sent_at: iso(jobs.find((j) => j.sent_at)?.sent_at),
-    next_attempt_at: iso(next?.next_attempt_at),
-    last_error: wrong ? { status: wrong.status, attempts: num(wrong.attempts), error: text(wrong.last_error, 1000), at: iso(wrong.updated_at) } : null,
-    truncated: rows.length > MAX_JOBS,
-  };
-}
-
 export async function taskDetail(access, params) {
   const { task: t } = await openTask(access, taskDetailParams, params, FIELDS);
   const now = new Date();
-  const [project, states, errors, discord] = await Promise.all([
-    Project.findById(t.project).select("name key").maxTimeMS(MAX_MS).lean(), statesAt([t._id], ALWAYS), findErrors(t), notifications(t),
+  const [project, states, errors, discord, links] = await Promise.all([
+    Project.findById(t.project).select("name key").maxTimeMS(MAX_MS).lean(), statesAt([t._id], ALWAYS), findErrors(t), notifications(t), linkedTasks(t, access.projects),
   ]);
   const state = states.get(String(t._id));
   const blocked = t.status === "blocked" && state ? await blockedReason(t._id, state.seq, ALWAYS) : null;
@@ -104,6 +86,7 @@ export async function taskDetail(access, params) {
     merged_at: iso(t.merged_at),
     completed_at: iso(t.completed_at),
     durations: durations(t, state, now),
+    ...links, // parent, depends_on, subtasks
     operation_errors: errors,
     notifications: discord,
     token_usage: null, // Task Bot does not record it

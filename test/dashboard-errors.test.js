@@ -66,6 +66,20 @@ test("notifications: attempts, next retry and the queue order", async () => {
   assert.equal((await listNotificationProblems(see(p), { state: "waiting" })).total, 2);
 });
 
+test("notifications: the card waits for every message", async () => {
+  const { p, t } = await setup();
+  const alone = await addTask(p, "Only a card", [[ago(600), { to: "in_progress", type: "created" }]]);
+  const retry = ago(-30), cardRetry = ago(-10);
+  await addJob(t, 0, "pending", 10, { kind: "card", next_attempt_at: cardRetry });
+  await addJob(t, 1, "pending", 20, { kind: "message", next_attempt_at: retry });
+  await addJob(t, 2, "pending", 30); // from before kinds existed
+  await addJob(alone, 0, "pending", 40, { kind: "card", next_attempt_at: cardRetry });
+  const { items } = await listNotificationProblems(see(p), {});
+  assert.deepEqual(items.map((i) => [i.kind, i.next_retry_at, i.behind_earlier]), [
+    ["card", retry.toISOString(), true], ["message", retry.toISOString(), false], ["message", retry.toISOString(), true], ["card", cardRetry.toISOString(), false],
+  ]);
+});
+
 test("tool calls: grouped by code, and the calls behind a code", async () => {
   const { p, t } = await setup();
   const add = (code, action, minutes, more = {}) => AuditLog.collection.insertOne({ ...refs(t), action, ok: false, code, session: `s-${p._id}`, created_at: ago(minutes), ...more });

@@ -22,25 +22,42 @@ export async function taskHistory(access, raw) {
   }));
 }
 
-// Totals over all runs, and the newest result of each check.
+// Same names as in test-reports.js. Only the project's own command, run by Task Bot, is verified.
+// Every other source, also one added later, is "reported": an agent says so and Task Bot ran nothing.
+const ORIGIN = { project: "project_check", agent: "agent_command" };
+const RAN = Object.keys(ORIGIN);
+const trust = (source) => ({ verified: source === "project", origin: ORIGIN[source] ?? "reported" });
+
+// Totals of what Task Bot ran itself, and the newest result of each check, kept apart by origin.
+// Reported runs are claims: they are only counted in `reported`.
 async function summarise(task) {
-  const rows = await TestRun.aggregate([
-    { $match: ofTask(task) },
-    { $sort: { created_at: -1, _id: -1 } },
-    { $limit: MAX_RUNS + 1 },
-    { $project: { check: { $ifNull: ["$check", "test"] }, passed: 1, created_at: 1 } },
-    { $group: { _id: "$check", runs: { $sum: 1 }, passed: { $sum: { $cond: ["$passed", 1, 0] } }, last: { $first: "$passed" }, at: { $first: "$created_at" } } },
-    { $sort: { _id: 1 } },
-  ]).option({ maxTimeMS: MAX_MS });
-  const sum = (key) => rows.reduce((n, r) => n + r[key], 0);
+  const count = (value) => ({ $sum: { $cond: [{ $eq: ["$passed", value] }, 1, 0] } });
+  const [rows, reported] = await Promise.all([
+    TestRun.aggregate([
+      { $match: { ...ofTask(task), source: { $in: RAN } } },
+      { $sort: { created_at: -1, _id: -1 } },
+      { $limit: MAX_RUNS + 1 },
+      { $project: { check: { $ifNull: ["$check", "test"] }, source: 1, passed: 1, created_at: 1 } },
+      { $group: { _id: { check: "$check", source: "$source" }, runs: { $sum: 1 }, passed: count(true), failed: count(false), last: { $first: "$passed" }, at: { $first: "$created_at" } } },
+      { $sort: { "_id.check": 1, "_id.source": -1 } }, // the project's own check first
+    ]).option({ maxTimeMS: MAX_MS }),
+    TestRun.countDocuments({ ...ofTask(task), source: { $nin: RAN } }).maxTimeMS(MAX_MS),
+  ]);
+  const total = (list) => Object.fromEntries(["runs", "passed", "failed"].map((key) => [key, list.reduce((n, r) => n + r[key], 0)]));
+  const all = total(rows);
   return {
-    runs: sum("runs"), passed: sum("passed"), failed: sum("runs") - sum("passed"),
-    checks: rows.map((r) => ({ check: text(r._id, 40), runs: r.runs, passed: r.passed, failed: r.runs - r.passed, last_passed: bool(r.last), last_run_at: iso(r.at) })),
-    truncated: sum("runs") > MAX_RUNS,
+    ...all,
+    project_check: total(rows.filter((r) => r._id.source === "project")),
+    agent_command: total(rows.filter((r) => r._id.source === "agent")),
+    reported,
+    checks: rows.map((r) => ({
+      check: text(r._id.check, 40), ...trust(r._id.source), runs: r.runs, passed: r.passed, failed: r.failed, last_passed: bool(r.last), last_run_at: iso(r.at),
+    })),
+    truncated: all.runs > MAX_RUNS,
   };
 }
 
-const RUN_FIELDS = "check command source commit passed exception exit_code timed_out duration_ms tests_passed tests_failed created_at";
+const RUN_FIELDS = "check command source commit passed exception exit_code timed_out duration_ms tests_passed tests_failed agent note created_at";
 
 export async function taskTestRuns(access, raw) {
   const { task, params } = await openTask(access, taskTestRunsParams, raw);
@@ -48,9 +65,10 @@ export async function taskTestRuns(access, raw) {
     pageOf(TestRun, ofTask(task), { created_at: -1, _id: -1 }, RUN_FIELDS, params, (r) => ({
       id: String(r._id),
       check: text(r.check, 40) ?? "test", // unset on runs from before Phase 3
-      command: text(r.command, 1000), source: text(r.source, 40), commit: text(r.commit, 64),
+      command: text(r.command, 1000), ...trust(r.source), commit: text(r.commit, 64),
       passed: bool(r.passed), exception: text(r.exception, 300), exit_code: num(r.exit_code), timed_out: Boolean(r.timed_out), duration_ms: num(r.duration_ms),
       tests_passed: num(r.tests_passed), tests_failed: num(r.tests_failed),
+      reported_by: text(r.agent, 100), note: text(r.note, 500), // only on reported runs
       output_excerpt: null, // Task Bot does not store command output: it can hold secrets no filter recognises
       at: iso(r.created_at),
     })),

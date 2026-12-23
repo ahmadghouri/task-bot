@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { getProject, listProjects } from "../src/dashboard/data/projects.js";
 import { routes } from "../src/dashboard/routes/projects.js";
-import { Project } from "../src/models/index.js";
+import { Project, TestRun } from "../src/models/index.js";
 import { db } from "./support/harness.mjs";
 import { addRun, addTask, newProject } from "./support/history.mjs";
 
@@ -38,6 +38,15 @@ test("detail: configuration, checks as names, counts", async () => {
   assert.deepEqual([d.tasks.total, d.tasks.statuses.review, d.last_activity_at], [1, 1, "2026-03-10T05:00:00.000Z"]);
   assert.doesNotMatch(JSON.stringify(d), /npm test|secret-flag|someone|paths/);
   assert.deepEqual(JSON.parse(JSON.stringify(d)), d, "plain JSON");
+});
+
+test("results an agent only reports are not recorded checks and do not fill the window", async () => {
+  const p = await newProject();
+  const t = await addTask(p, "One", [["2026-03-10T05:00:00Z", { to: "in_progress" }]]);
+  await addRun(t, "2026-03-10T06:00:00Z", "test", false);
+  await TestRun.collection.insertMany(Array.from({ length: 201 }, (_, i) => ({ project: p._id, task: t._id, check: i ? "test" : "build", source: "reported", passed: true, created_at: new Date() })));
+  const { recorded_checks } = await getProject(see(p), { id: String(p._id) });
+  assert.deepEqual(recorded_checks, [{ name: "test", last_run_at: "2026-03-10T06:00:00.000Z", last_passed: false }]);
 });
 
 test("a local project never shows its folder", async () => {

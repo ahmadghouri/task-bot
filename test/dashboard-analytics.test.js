@@ -42,6 +42,19 @@ test("daily series: local days, zeros for quiet days, null without data", async 
   assert.deepEqual([r.range.zone, r.range.start, r.range.end, r.range.partial, r.truncated, r.token_usage], ["Asia/Karachi", "2026-03-08T19:00:00.000Z", "2026-03-15T19:00:00.000Z", false, false, null]);
   assert.deepEqual(JSON.parse(JSON.stringify(r)), r, "plain JSON");
 });
+test("results an agent only claims are never counted", async () => {
+  const p = await newProject();
+  const t = await addTask(p, "A", [["2026-03-10T05:00:00Z", { to: "in_progress" }]]);
+  const add = (at, source, passed) => TestRun.collection.insertOne({ project: p._id, task: t._id, check: "test", command: "x", source, passed, duration_ms: 1, created_at: new Date(at) });
+  await add("2026-03-10T06:00:00Z", "project", true);
+  await add("2026-03-10T06:00:00Z", "agent", false);
+  for (const passed of [true, false]) await add("2026-03-10T07:00:00Z", "reported", passed);
+  await add("2026-03-11T06:00:00Z", "reported", true);
+  const r = await getAnalyticsSeries(scope(p), week);
+  assert.deepEqual(point(r, "2026-03-10").checks, { runs: 2, passed: 1, failed: 1, pass_rate: 0.5 });
+  assert.deepEqual(point(r, "2026-03-11").checks, { runs: 0, passed: 0, failed: 0, pass_rate: null });
+  assert.deepEqual(r.totals.checks, { runs: 2, passed: 1, failed: 1, pass_rate: 0.5 });
+});
 test("weekly series grows to full weeks and agrees with the weekly report", async () => {
   const p = await newProject();
   await merged(p, "A");
@@ -118,7 +131,7 @@ test("the reads use existing indexes", async () => {
   const plans = await Promise.all([
     Task.find({ project, active: { $in: [true, false] }, updated_at: { $gte: at.$gte }, started_at: at }).sort({ updated_at: -1 }).explain("queryPlanner"),
     TaskEvent.find({ project, created_at: at, type: "status", to: { $in: ["merged"] } }).sort({ created_at: -1 }).explain("queryPlanner"),
-    TestRun.find({ project, created_at: at }).sort({ created_at: -1 }).explain("queryPlanner"),
+    TestRun.find({ project, created_at: at, source: { $in: ["project", "agent"] } }).sort({ created_at: -1 }).explain("queryPlanner"),
   ]);
   const names = ["project_1_active_-1_updated_at_-1", "project_1_created_at_-1", "project_1_created_at_-1"];
   plans.forEach((p, i) => {

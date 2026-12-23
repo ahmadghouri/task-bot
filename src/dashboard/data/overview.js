@@ -7,6 +7,7 @@ import { countTasks, iso, parseParams, projectRefs, scopeOf, text, webUrl } from
 const DAY = 24 * 3600_000;
 const MAX_CHECKED_TASKS = 500; // open tasks looked at for failing checks, newest first
 const RUNS_PER_TASK = 20; // newest check runs looked at per task
+const RAN_HERE = { source: { $in: ["project", "agent"] } }; // Task Bot ran it itself; what an agent only reports proves nothing
 const MAX_ACTIVITY = 10_000;
 const STALE_STATUSES = ["planning", "in_progress", "testing", "testing_failed", "blocked", "review"]; // waiting in the backlog is normal
 const FIELDS = "project number title status kind priority agent issue issue_url branch pr_url pr_draft review ci updated_at";
@@ -52,7 +53,7 @@ async function checksFailing(ids, limit, refs) {
     { $project: Object.fromEntries(FIELDS.split(" ").map((f) => [f, 1])) },
     { $lookup: {
       from: TestRun.collection.name, localField: "_id", foreignField: "task", as: "runs",
-      pipeline: [{ $sort: { created_at: -1 } }, { $limit: RUNS_PER_TASK }, { $project: { check: 1, passed: 1, exception: 1, timed_out: 1, created_at: 1 } }],
+      pipeline: [{ $match: RAN_HERE }, { $sort: { created_at: -1 } }, { $limit: RUNS_PER_TASK }, { $project: { check: 1, passed: 1, exception: 1, timed_out: 1, created_at: 1 } }],
     } },
   ]);
   const found = tasks.slice(0, MAX_CHECKED_TASKS).map((t) => ({ t, failed: failingChecks(t) })).filter(({ t, failed }) => failed.length || t.status === "testing_failed");

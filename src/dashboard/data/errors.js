@@ -2,6 +2,7 @@
 // Failed tool calls are in errors-calls.js.
 import { z } from "zod";
 import { NotificationJob, Operation, WebhookEvent } from "../../models/index.js";
+import { CARD_SEQ } from "../../repositories/notifications.js";
 import { describe, emptyPage, errorCleaner, iso, MAX_MS, pageOf, paging, parse, projectFilter, scope } from "./errors-common.js";
 
 export { failedCallsParams, failureCodesParams, listFailedCalls, listFailureCodes } from "./errors-calls.js";
@@ -42,16 +43,16 @@ export async function listNotificationProblems(ctx, params) {
   const projects = scope(ctx, p.project);
   if (!projects.length) return emptyPage(p);
   const { rows, ...page } = await pageOf(NotificationJob, { project: { $in: projects }, status: { $in: STATES[p.state] ?? ["pending", "failed"] } }, p,
-    { sort: { updated_at: -1 }, select: "project task seq status attempts next_attempt_at last_error created_at updated_at" });
+    { sort: { updated_at: -1 }, select: "project task seq kind status attempts next_attempt_at last_error created_at updated_at" });
   const [about, first, text] = [await describe(rows, projects), await firstInQueue(rows, projects), errorCleaner()];
   return {
     items: rows.map((n) => {
       const waiting = n.status === "pending";
       const head = waiting ? first.get(String(n.task)) ?? n : null;
       return {
-        id: String(n._id), ...about(n), state: waiting ? "waiting" : "failed", attempts: n.attempts ?? 0,
+        id: String(n._id), ...about(n), kind: n.kind ?? "message", state: waiting ? "waiting" : "failed", attempts: n.attempts ?? 0,
         next_retry_at: iso(head?.next_attempt_at), // in the past: due, sent as soon as a worker runs
-        behind_earlier: waiting && head.seq < n.seq,
+        behind_earlier: waiting && place(head) < place(n),
         error: text(n.last_error), created_at: iso(n.created_at), updated_at: iso(n.updated_at),
       };
     }),
@@ -59,13 +60,17 @@ export async function listNotificationProblems(ctx, params) {
   };
 }
 
-// Messages of a task go out in order, so the oldest one decides when the others can go.
+// Same order as nextFor() in repositories/notifications.js: messages by seq, then the card.
+const place = ({ seq }) => (seq === CARD_SEQ ? Infinity : seq);
+
+// The first job of a task decides when the others can go.
 async function firstInQueue(rows, projects) {
   const tasks = [...new Map(rows.filter((r) => r.status === "pending").map((r) => [String(r.task), r.task])).values()];
   if (!tasks.length) return new Map();
   const heads = await NotificationJob.aggregate([
     { $match: { task: { $in: tasks }, project: { $in: projects }, status: "pending" } },
-    { $sort: { task: 1, seq: 1 } },
+    { $set: { last: { $eq: ["$seq", CARD_SEQ] } } },
+    { $sort: { last: 1, seq: 1 } },
     { $group: { _id: "$task", seq: { $first: "$seq" }, next_attempt_at: { $first: "$next_attempt_at" } } },
   ]).option({ maxTimeMS: MAX_MS });
   return new Map(heads.map((h) => [String(h._id), h]));

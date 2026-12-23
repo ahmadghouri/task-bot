@@ -32,13 +32,13 @@ export async function listProjects(scope, params) {
   };
 }
 
-// Newest result of each check of the project's own configuration.
+// Newest result of each check of the project's own configuration. Results an agent brought or only reported are left out.
 async function recordedChecks(project) {
-  const runs = await TestRun.find({ project }).sort({ created_at: -1 }).limit(RUNS_READ).select("check source passed created_at").lean();
+  const runs = await TestRun.find({ project, source: "project" }).sort({ created_at: -1 }).limit(RUNS_READ).select("check passed created_at").lean();
   const newest = new Map();
   for (const r of runs) {
     const name = r.check ?? "test";
-    if (r.source === "project" && !newest.has(name)) newest.set(name, { name: clean(name, 40), last_run_at: iso(r.created_at), last_passed: r.passed });
+    if (!newest.has(name)) newest.set(name, { name: clean(name, 40), last_run_at: iso(r.created_at), last_passed: r.passed });
   }
   return [...newest.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
