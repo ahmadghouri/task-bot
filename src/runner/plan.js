@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { BotError } from "../errors.js";
+import { openDependencies } from "../domain/ready.js";
 import { git } from "../exec.js";
 import { inspectFiles } from "../git/remove-worktree.js";
 import { hasOwnWorktree, isInside, listWorktrees, samePath } from "../git/worktrees.js";
@@ -42,6 +43,9 @@ export async function buildPlan({ task: taskId, project: projectId }, deps) {
   if (!task || !project) throw new BotError("NO_TASK", "Task ka record nahi mila.");
   const allowed = allowedProject(config, project.key);
   if (!["in_progress", "testing_failed"].includes(task.status)) throw new BotError("TASK_NOT_READY", `TB-${task.number} '${task.status}' hai. Runner sirf chalte (in_progress) task par kaam karta hai.`);
+
+  const waiting = openDependencies(task, await Task.find({ _id: { $in: task.depends_on || [] } }).select("number status").lean());
+  if (waiting.length) throw new BotError("DEPENDENCY_OPEN", `TB-${task.number} abhi in ka intezar karta hai: ${waiting.map((d) => (d.missing ? "ek task jo ab record mein nahi" : `TB-${d.number} (${d.status})`)).join(", ")}.`);
 
   const { dir, commonDir } = await checkWorktree(task, project, allowed.path);
   const { dirty, hidden } = await inspectFiles(dir);

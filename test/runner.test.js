@@ -91,6 +91,15 @@ test("nothing starts without approval, or when anything changed after it", async
   assert.equal(s.calls.started, 0);
 });
 
+test("a task whose dependency is not merged cannot run", async (t) => {
+  const s = await setup(t);
+  const { _id, ...copy } = s.task;
+  const needed = await Task.create({ ...copy, number: 2, issue: 2, title_key: "needed", branch: "feat/2-needed", worktree: undefined });
+  await Task.updateOne({ _id: s.task._id }, { $set: { depends_on: [needed._id] } });
+  await assert.rejects(s.request(), (e) => e.code === "DEPENDENCY_OPEN" && e.message.includes("TB-2 (in_progress)"));
+  await Task.updateOne({ _id: needed._id }, { $set: { status: "merged", active: false } });
+  await s.request();
+});
 test("a task another agent holds waits; the approval stays valid", async (t) => {
   const s = await setup(t);
   await s.approved();

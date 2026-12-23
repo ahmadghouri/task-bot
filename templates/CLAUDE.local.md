@@ -19,6 +19,7 @@ Is project mein har kaam Task Bot ke zariye hota hai. `task-bot` MCP server ke t
 11. Naye kaam se pehle `get_project_context`, aur shak ho to `find_existing_task`. Doosre agent ka kaam aage barhana ho to `resume_task`, phir `get_task_context`. Purane notes par andha yaqeen nahi: "Record check" ki warnings dekho.
 12. Aham faisla, plan, bug, asal wajah ya fix ho to `save_task_memory`. Kaam chhorne se pehle `pending` aur `next_step` zaroor likho. Code, passwords ya customer data kabhi nahi.
 13. Rukawat par `report_blocker`. Bara alag hissa ho to `create_subtask`. Bot ke bahar chalaye tests `report_tests` se (ye verified nahi ginte).
+14. Kai agents hon to `claim_task` agla tayyar subtask deta hai, `release_task` chhorta hai. `CLAIMED` aaye to user se poocho; `takeover: true` sirf user ke saaf kehne par. `request_run` bhi sirf user ke kehne par.
 
 ## Commits
 

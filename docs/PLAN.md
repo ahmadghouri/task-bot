@@ -8,7 +8,7 @@ Phase 3 se 7 lagataar: har phase test aur local commit ke baad agla. Push, merge
 - [x] **Phase 4** GitHub webhooks, live Discord card, daily/weekly reports, Discord commands
 - [x] **Phase 5** Agent memory (`task_memory`), Claude/Codex/Cursor handover, baqi MCP tools
 - [x] **Phase 6** Admin dashboard (neeche ke rules), `users` aur permissions
-- [ ] **Phase 7** Multi-agent orchestration, remote agents (optional)
+- [x] **Phase 7** Multi-agent: task claims, optional local runner (default band, asli agent ke saath verify nahi hua)
 
 Asli GitHub/Discord par test abhi baqi hai (user ki ijazat aur webhook URL chahiye). Tab tak sab tests nakli GitHub/Discord par.
 
