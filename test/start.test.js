@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, test } from "node:test";
 import { git, makeRepo } from "./support/harness.mjs";
 
-describe("start", { concurrency: 4 }, () => {
+describe("start", { concurrency: 2 }, () => {
 test("all six tools are registered with their old inputs", async (t) => {
   const { client } = await makeRepo(t).server();
   const { tools } = await client.listTools();
@@ -56,17 +56,5 @@ test("works in a linked worktree and shares the task list", async (t) => {
   git(x.dir, "worktree", "add", "-q", "-b", "tmp", wt);
   assert.ok(!(await s.start("Add login", { project_dir: wt })).isError);
   assert.match((await s.call("task_status")).text, /feat\/1-add-login/);
-});
-test("a damaged task record is reported, never replaced", async (t) => {
-  const x = makeRepo(t), s = await x.server();
-  fs.writeFileSync(x.state, '{"tasks":{"feat/9-old"');
-  assert.equal((await s.start()).code, "STATE_CORRUPT");
-  assert.equal(fs.readFileSync(x.state, "utf8"), '{"tasks":{"feat/9-old"');
-  assert.equal(x.db().issues.length, 0);
-});
-test("a lock left by a dead process does not block", async (t) => {
-  const x = makeRepo(t), s = await x.server();
-  fs.writeFileSync(path.join(x.dir, ".git", "taskbot-start.lock"), "999999999");
-  assert.ok(!(await s.start()).isError);
 });
 });

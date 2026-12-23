@@ -1,0 +1,16 @@
+import { define, lease } from "./shared.js";
+
+// base_branch, test_command and protected_branches are a copy of .taskbot.json, which stays the source:
+// the guard hook must read them without a database.
+export const Project = define("Project", "projects", {
+  key: { type: String, required: true, maxlength: 500 }, // e.g. github.com/owner/repo
+  name: { type: String, required: true, maxlength: 200 },
+  paths: [String],
+  base_branch: String,
+  test_command: String,
+  protected_branches: [String],
+  discord: { enabled: { type: Boolean, default: false } }, // the webhook URL itself stays in .env
+  task_seq: { type: Number, default: 0 },
+  legacy_imported_at: Date,
+  leases: { start: lease },
+}, [[{ key: 1 }, { unique: true }]]);

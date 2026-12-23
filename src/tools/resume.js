@@ -2,8 +2,10 @@ import { z } from "zod";
 import { BotError } from "../errors.js";
 import { ghRetry, git } from "../exec.js";
 import { findPr, issueBody } from "../github.js";
-import { assertClean, baseBranch, currentBranch, resolveRepo } from "../repo.js";
-import { loadState, updateState } from "../state.js";
+import { assertClean, baseBranch, currentBranch } from "../repo.js";
+import { findByBranch, findById } from "../repositories/tasks.js";
+import { openProject } from "../services/projects.js";
+import { createTask, transition } from "../services/tasks.js";
 import { syncMerged } from "../sync.js";
 import { humanDuration } from "../util.js";
 import { projectDir } from "./common.js";
@@ -15,6 +17,7 @@ export const config = {
   inputSchema: {
     project_dir: projectDir,
     branch: z.string().optional().describe("Task wali branch (na do to current branch)"),
+    reopen: z.boolean().default(false).describe("Cancelled task dobara kholo. Sirf jab user ne kaha ho"),
   },
 };
 
@@ -31,48 +34,58 @@ async function switchTo(repo, branch) {
   if (!r.ok) throw new BotError("CHECKOUT_FAILED", `Branch '${branch}' checkout nahi hui:\n${r.out}`);
 }
 
-async function rebuild(repo, branch) {
+async function rebuild({ repo, project }, branch) {
   const m = branch.match(/^(feat|fix|chore|docs|refactor)\/(\d+)-/);
   if (!m) throw new BotError("NO_TASK", `'${branch}' ka koi task record nahi. Naya kaam hai to start_task chalao.`);
   const r = await ghRetry(repo.root, "issue", "view", m[2], "--json", "number,title,url,state,createdAt");
   if (!r.ok) throw new BotError("ISSUE_FETCH_FAILED", "Issue nahi mila:\n" + r.out);
   const issue = JSON.parse(r.out);
   const pr = await findPr(repo.root, branch, "all");
-  const status = pr ? { OPEN: "review", MERGED: "done", CLOSED: "closed" }[pr.state] : issue.state === "OPEN" ? "in_progress" : "closed";
-  const task = {
-    issue: issue.number, issue_url: issue.url, title: issue.title, kind: m[1], base: await baseBranch(repo),
-    status, started: issue.createdAt || new Date().toISOString(), rebuilt: true, ...(pr && { pr_url: pr.url }),
-  };
-  await updateState(repo, (s) => { s.tasks[branch] ||= task; });
+  const fromPr = pr && { OPEN: pr.isDraft ? "in_progress" : "review", MERGED: "merged", CLOSED: "cancelled" }[pr.state];
+  return createTask(project, {
+    title: issue.title, kind: m[1], branch, base: await baseBranch(repo), worktree: repo.root,
+    issue: issue.number, issue_url: issue.url, status: fromPr || (issue.state === "OPEN" ? "in_progress" : "cancelled"),
+    started_at: new Date(issue.createdAt || Date.now()), ...(pr && { pr_url: pr.url, pr_draft: pr.isDraft }),
+  }, { type: "imported", note: "Record GitHub se dobara banaya" });
 }
 
-export async function handler({ project_dir, branch: wanted }) {
-  const repo = await resolveRepo(project_dir);
+const nextStep = (task, left) => ({
+  completed: "Ye task mukammal ho chuka hai (PR merged). Naye kaam ke liye start_task.",
+  merged: "PR merge ho chuka hai, lekin issue abhi khula hai. User se poocho.",
+  cancelled: "Ye task band hai (issue ya PR bina merge close hua). User kahe to resume_task ko reopen: true ke saath chalao.",
+  planning: "Task ka start adhoora reh gaya tha. start_task isi title ke saath dobara chalao, wahin se aage chalega.",
+  blocked: "Task blocked hai. Rukawat khatam ho to update_task status: in_progress ke saath chalao.",
+  testing: "finish_task abhi chal raha hai.",
+  review: `PR review mein hai: ${task.pr_url}`,
+}[task.status] || `Is branch par kaam jari rakho.${task.pr_url ? ` Draft PR: ${task.pr_url}` : ""}${left.length ? ` Bachi hui checklist:\n${left.join("\n")}` : ""}\nStep complete ho to update_task, sab mukammal ho to finish_task.`);
+
+export async function handler({ project_dir, branch: wanted, reopen }, meta) {
+  const ctx = await openProject(project_dir, meta);
+  const { repo, project } = ctx;
   const head = await currentBranch(repo);
   const branch = wanted || head;
-  const known = loadState(repo).tasks[branch];
+  const known = await findByBranch(project._id, branch);
   if (branch !== head) await switchTo(repo, branch);
-  if (!known) await rebuild(repo, branch);
+  const { _id } = known || (await rebuild(ctx, branch));
+  meta.task = _id;
 
-  const notes = await syncMerged(repo);
-  const task = loadState(repo).tasks[branch];
-  const body = await issueBody(repo.root, task.issue);
+  const notes = await syncMerged(ctx);
+  let task = await findById(_id);
+  if (reopen && task.status === "cancelled")
+    task = await transition(task, "in_progress", { unset: { pr_url: 1, pr_draft: 1, tests_verified: 1 }, inc: { reopened: 1 }, note: "Dobara khola gaya" });
+
+  const body = task.issue ? await issueBody(repo.root, task.issue) : { ok: true, out: "" };
   const left = body.ok ? [...body.out.matchAll(/^\s*[-*] \[ \]\s*(.+?)\s*$/gm)].map((m) => `  ☐ ${m[1]}`) : ["  (checklist parhi nahi ja saki)"];
   const changes = (await git(repo.root, "status", "--porcelain")).out;
-
-  const next = {
-    done: "Ye task mukammal ho chuka hai (PR merged). Naye kaam ke liye start_task.",
-    closed: "Ye task band hai (issue ya PR bina merge close hua). Aage kya karna hai, user se poocho.",
-    review: `PR ${task.draft ? "draft hai" : "review mein hai"}: ${task.pr_url}`,
-  }[task.status] || `Is branch par kaam jari rakho.${left.length ? ` Bachi hui checklist:\n${left.join("\n")}` : ""}\nStep complete ho to update_task, sab mukammal ho to finish_task.`;
+  const since = task.started_at || task.created_at;
 
   return [
     "🔄 Task resume",
-    `- Task: #${task.issue} "${task.title}" [${task.status}]${known ? "" : " (record GitHub se dobara banaya)"}`,
+    `- Task: TB-${task.number} #${task.issue} "${task.title}" [${task.status}]${known ? "" : " (record GitHub se dobara banaya)"}`,
     `- Branch: ${branch}`,
-    `- Shuru hua: ${task.started} (ab tak: ${humanDuration(Date.now() - new Date(task.started).getTime())})`,
+    `- Shuru hua: ${since.toISOString()} (ab tak: ${humanDuration(Date.now() - since)})`,
     `- Uncommitted changes: ${changes ? "HAAN:\n" + changes : "nahi"}`,
     ...notes.map((n) => `- Note: ${n}`),
-    `\n👉 ${next}`,
+    `\n👉 ${nextStep(task, left)}`,
   ].join("\n");
 }

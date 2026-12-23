@@ -1,10 +1,12 @@
 import { z } from "zod";
-import { notify } from "../discord.js";
 import { BotError } from "../errors.js";
 import { commentIssue, editIssueBody, issueBody, tickItems } from "../github.js";
 import { redact } from "../redact.js";
-import { currentBranch, resolveRepo } from "../repo.js";
-import { loadState } from "../state.js";
+import { currentBranch } from "../repo.js";
+import { findByBranch } from "../repositories/tasks.js";
+import { deliver } from "../services/notifications.js";
+import { openProject } from "../services/projects.js";
+import { advance, record } from "../services/tasks.js";
 import { projectDir } from "./common.js";
 
 export const name = "update_task";
@@ -15,15 +17,17 @@ export const config = {
     project_dir: projectDir,
     note: z.string().describe("Progress note: kya hua, kya chal raha hai, koi rukawat"),
     completed_items: z.array(z.string()).optional().describe("Checklist ke mukammal items, issue wale text mein"),
+    status: z.enum(["in_progress", "blocked"]).optional().describe("Kaam ruk gaya ho to blocked, dobara shuru ho to in_progress"),
   },
 };
 
-export async function handler({ project_dir, ...input }) {
-  const repo = await resolveRepo(project_dir);
-  const { note, completed_items = [] } = redact(input);
+export async function handler({ project_dir, ...input }, meta) {
+  const { repo, project } = await openProject(project_dir, meta);
+  const { note, completed_items = [], status } = redact(input);
   const branch = await currentBranch(repo);
-  const task = loadState(repo).tasks[branch];
+  const task = await findByBranch(project._id, branch);
   if (!task) throw new BotError("NO_TASK", `Branch '${branch}' ka koi task nahi. start_task chalao (ya resume_task agar task pehle se hai).`);
+  meta.task = task._id;
 
   let ticked = [];
   let problem = "";
@@ -40,14 +44,19 @@ export async function handler({ project_dir, ...input }) {
   }
 
   const done = ticked.map((t) => `✅ ${t}`).join("\n");
-  const comment = await commentIssue(repo.root, task.issue, `**Progress:** ${note}${done ? "\n\n" + done : ""}`);
-  const discord = await notify(repo, branch, {
-    embed: {
-      title: `📝 Task #${task.issue} — Progress update`,
-      description: note.slice(0, 1000) + (done ? "\n\n" + done.slice(0, 2000) : ""),
-      color: 0x3498db,
+  const change = {
+    note: note + (done ? "\n" + done : ""),
+    notify: {
+      embed: {
+        title: status === "blocked" ? `⛔ Task #${task.issue} — Blocked` : `📝 Task #${task.issue} — Progress update`,
+        description: note.slice(0, 1000) + (done ? "\n\n" + done.slice(0, 2000) : ""),
+        color: status === "blocked" ? 0xe74c3c : 0x3498db,
+      },
     },
-  });
+  };
+  await (status ? advance(task, status, change) : record(task, change));
+  const comment = await commentIssue(repo.root, task.issue, `**Progress:** ${note}${done ? "\n\n" + done : ""}`);
+  const discord = await deliver(task._id, { force: true, wait: 10_000 });
   return [
     comment.ok && !problem ? "✅ Update ho gaya" : "⚠️ Update poora nahi hua",
     `- Issue comment: ${comment.ok ? "done" : "fail: " + comment.out}`,

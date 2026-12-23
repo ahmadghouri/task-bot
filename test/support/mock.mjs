@@ -27,13 +27,15 @@ async function fakeGh(a) {
       const url = `https://github.com/x/demo/issues/${number}`;
       d.issues.push({ number, title: opt("--title"), body: body(), state: "OPEN", url, createdAt: "2026-01-01T00:00:00Z" });
       write(d);
+      if (d.hangAfterCreate) await new Promise((r) => setTimeout(r, 60_000)); // the agent dies here
       return url;
     }
     case "issue edit":
       if (a.includes("--body-file")) { issue.body = body(); write(d); }
       return "";
     case "issue comment": case "pr comment": d.comments.push(body()); write(d); return "";
-    case "issue view": return a.includes(".body") ? issue.body : JSON.stringify(issue);
+    case "issue view": if (a.includes(".state")) return issue.state;
+      return a.includes(".body") ? issue.body : JSON.stringify(issue);
     case "pr list": return JSON.stringify(d.prs.filter((p) => p.head === opt("--head") && (opt("--state") === "all" || p.state === "OPEN")));
     case "pr create": {
       const url = `https://github.com/x/demo/pull/${100 + d.prs.length}`;

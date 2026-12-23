@@ -11,13 +11,15 @@ async function started(t, cfg, over) {
   return { x, s, finish: (more) => s.call("finish_task", { summary: "sum", ...more }) };
 }
 
-describe("finish", { concurrency: 4 }, () => {
+describe("finish", { concurrency: 2 }, () => {
 test("configured tests pass: ready PR", async (t) => {
   const { x, finish } = await started(t, { test_command: "exit 0" });
   assert.match((await finish()).text, /review ke liye ready/);
   const [pr] = x.db().prs;
   assert.equal(pr.isDraft, false);
   assert.match(pr.body, /^Closes #1[\s\S]*✅ passed: `exit 0`/);
+  assert.ok(!/claude/i.test(pr.body), "no AI attribution");
+  assert.equal((await x.tasks())[0].status, "review");
 });
 test("configured tests fail: no PR, no push, output stays off Discord", async (t) => {
   const { x, finish } = await started(t, { test_command: "echo DB_PASSWORD=hunter2 && echo odd-private-line && exit 1" });
@@ -37,6 +39,7 @@ test("no configured tests: draft only, promoted once they pass", async (t) => {
   assert.match((await finish()).text, /DRAFT[\s\S]*NOT RUN/);
   assert.match((await finish({ test_command: "exit 0" })).text, /DRAFT[\s\S]*verified nahi/);
   assert.equal(x.db().prs[0].isDraft, true);
+  assert.equal((await x.tasks())[0].status, "in_progress", "a draft is not in review");
   x.configure({ test_command: "exit 0" });
   assert.match((await finish()).text, /review ke liye ready/);
   assert.equal(x.db().prs[0].isDraft, false);

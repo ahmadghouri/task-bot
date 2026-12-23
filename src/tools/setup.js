@@ -4,7 +4,8 @@ import { z } from "zod";
 import { BOT_DIR } from "../env.js";
 import { BotError } from "../errors.js";
 import { git } from "../exec.js";
-import { baseBranch, CONFIG_FILE, projectConfig, resolveRepo } from "../repo.js";
+import { baseBranch, CONFIG_FILE, projectConfig } from "../repo.js";
+import { loadProject, openProject } from "../services/projects.js";
 import { atomicWrite, readJson } from "../util.js";
 import { projectDir } from "./common.js";
 
@@ -56,8 +57,8 @@ async function installPrePush(repo, branches) {
   return `pre-push hook: ${branches.join(", ")} par direct push block`;
 }
 
-export async function handler({ project_dir, test_command }) {
-  const repo = await resolveRepo(project_dir);
+export async function handler({ project_dir, test_command }, meta) {
+  const { repo } = await openProject(project_dir, meta);
   const { root } = repo;
 
   // Read and check everything first, so a problem leaves the project untouched.
@@ -113,5 +114,6 @@ export async function handler({ project_dir, test_command }) {
 
   const branches = [...new Set(["main", "master", cfg.base_branch, ...(cfg.protected_branches || [])])];
   done.push(await installPrePush(repo, branches));
+  await loadProject(repo); // refresh the stored copy of the config
   return "✅ Project setup:\n- " + done.join("\n- ") + "\n\nClaude Code restart karein taake hook load ho.";
 }

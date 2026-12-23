@@ -1,0 +1,45 @@
+import { STATUSES } from "../domain/status.js";
+import { define, lease, project } from "./shared.js";
+
+const whenActive = (extra) => ({ unique: true, partialFilterExpression: { active: true, ...extra } });
+
+export const Task = define("Task", "tasks", {
+  project,
+  number: { type: Number, required: true }, // TB-<number>, unique in the project
+  title: { type: String, required: true, maxlength: 200 },
+  title_key: { type: String, required: true },
+  description: { type: String, default: "" },
+  checklist: [String],
+  kind: { type: String, enum: ["feat", "fix", "chore", "docs", "refactor"], required: true },
+  priority: { type: String, enum: ["low", "medium", "high"], default: "medium" },
+  labels: [String],
+  agent: { type: String, default: "AI agent", maxlength: 100 },
+  status: { type: String, enum: STATUSES, required: true },
+  active: { type: Boolean, required: true }, // follows status; the unique indexes need it
+  version: { type: Number, default: 0 }, // +1 on every change, orders events and notifications
+  issue: Number,
+  issue_url: String,
+  branch: String,
+  base: String,
+  worktree: String,
+  pr_url: String,
+  pr_draft: Boolean,
+  tests_verified: Boolean,
+  reopened: { type: Number, default: 0 },
+  discord: { thread_id: String, mode: { type: String, enum: ["thread", "plain"] } },
+  started_at: Date,
+  finished_at: Date, // PR published
+  merged_at: Date,
+  completed_at: Date,
+  import_key: String,
+  leases: { finish: lease, deliver: lease },
+}, [
+  [{ project: 1, number: 1 }, { unique: true }],
+  [{ project: 1, title_key: 1 }, whenActive()],
+  [{ project: 1, issue: 1 }, whenActive({ issue: { $type: "number" } })],
+  [{ project: 1, branch: 1 }, whenActive({ branch: { $type: "string" } })],
+  [{ project: 1, import_key: 1 }, { unique: true, partialFilterExpression: { import_key: { $type: "string" } } }],
+  [{ project: 1, active: -1, updated_at: -1 }],
+  [{ project: 1, branch: 1, created_at: -1 }, { name: "branch_history" }],
+  [{ status: 1, "leases.finish.until": 1 }],
+]);

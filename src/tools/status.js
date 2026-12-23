@@ -1,26 +1,34 @@
-import { currentBranch, resolveRepo } from "../repo.js";
-import { loadState } from "../state.js";
+import { z } from "zod";
+import { currentBranch } from "../repo.js";
+import { countPending, lastFailed } from "../repositories/notifications.js";
+import { listTasks } from "../repositories/tasks.js";
+import { openProject } from "../services/projects.js";
 import { syncMerged } from "../sync.js";
 import { humanDuration } from "../util.js";
 import { projectDir } from "./common.js";
 
 export const name = "task_status";
 export const config = {
-  description: "Is repo ke sab tasks ki list, durations, aur merged PRs ka Discord sync. Current branch ka task bhi dikhata hai.",
-  inputSchema: { project_dir: projectDir },
+  description: "Is project ke tasks ki list (chalte hue pehle), durations, aur merged PRs ka Discord sync. Current branch ka task bhi dikhata hai.",
+  inputSchema: { project_dir: projectDir, page: z.number().int().min(1).default(1).describe("20 tasks fi page") },
 };
 
-export async function handler({ project_dir }) {
-  const repo = await resolveRepo(project_dir);
-  const notes = await syncMerged(repo);
-  const current = await currentBranch(repo);
-  const state = loadState(repo);
-  const lines = Object.entries(state.tasks).map(([branch, t]) => {
-    const time = t.duration || humanDuration(Date.now() - new Date(t.started).getTime());
-    return `${branch === current ? "👉" : "  "} #${t.issue} [${t.status}${t.draft ? ", draft" : ""}] ${t.title} (${branch}) ⏱️ ${time}${t.pr_url ? " PR: " + t.pr_url : ""}`;
-  });
-  const out = [`Current branch: ${current}`, "", ...(lines.length ? lines : ["Koi task record nahi."])];
+function line(t, current) {
+  const from = t.started_at || t.created_at;
+  const time = humanDuration((t.finished_at || Date.now()) - from);
+  return `${t.branch === current ? "👉" : "  "} TB-${t.number} #${t.issue ?? "-"} [${t.status}${t.pr_draft && t.active ? ", draft" : ""}] ${t.title} (${t.branch ?? "branch nahi bani"}) ⏱️ ${time}${t.pr_url ? " PR: " + t.pr_url : ""}`;
+}
+
+export async function handler({ project_dir, page }, meta) {
+  const ctx = await openProject(project_dir, meta);
+  const project = ctx.project._id;
+  const notes = await syncMerged(ctx);
+  const current = await currentBranch(ctx.repo);
+  const [{ tasks, total, pages }, queued, failed] = await Promise.all([listTasks(project, page), countPending({ project }), lastFailed(project)]);
+  const out = [`Current branch: ${current}`, "", ...(tasks.length ? tasks.map((t) => line(t, current)) : ["Koi task record nahi."])];
+  if (pages > 1) out.push("", `Page ${page}/${pages}, kul ${total} tasks`);
   if (notes.length) out.push("", `Sync: ${notes.join("; ")}`);
-  if (state.discord_last_error) out.push("", `⚠️ Aakhri Discord error: ${state.discord_last_error.note} (${new Date(state.discord_last_error.ts).toLocaleString()})`);
+  if (queued) out.push("", `⏳ ${queued} Discord message queue mein`);
+  if (failed) out.push("", `⚠️ Aakhri Discord error: ${failed.last_error} (${failed.updated_at.toLocaleString()})`);
   return out.join("\n");
 }

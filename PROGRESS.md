@@ -77,8 +77,19 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 
 **Abhi tak nahi hua:** asli GitHub/Discord par test.
 
+### v2.2 — Phase 2: MongoDB
+- JSON file ki jagah MongoDB + Mongoose: 11 collections, validation, unique indexes, transactions ([docs/DATABASE.md](docs/DATABASE.md))
+- `webhook_events`, `task_memory`, `users` ka sirf schema bana hai; istemal Phase 4, 5, 6 mein
+- Task states: planning, in_progress, testing, testing_failed, blocked, review, merged, completed, cancelled; ghalat tabdeeli band
+- Crash ke baad `start_task` wahin se chalta hai, dobara issue nahi banata
+- Discord retry backoff ke saath, bot khula ho to khud
+- Naye options: `update_task` status, `resume_task` reopen, `task_status` page
+- Migration: `npm run migrate` (dry run, backup, dobara chalana safe). Is PC ke Claude projects mein koi purani file nahi mili
+- Tests ne ek leak pakri: `test_command` mein likha secret database mein ja raha tha. Theek
+- Tests: 136 pass, alag temporary MongoDB par, nakli GitHub/Discord. Asli bot local MongoDB se connect hua
+- Plan mein MongoDB aur shadcn/ui rules: [docs/PLAN.md](docs/PLAN.md)
+- Local branch `phase-2`. Push nahi hua
+
 ### Baqi kaam (pending)
-- [ ] Phase 2: database, task state machine, recovery
-- [ ] Discord webhook URL `.env` mein daalna (user karega / dega)
-- [ ] GitHub test repo par pura flow end-to-end test (issue → branch → update → PR)
-- [ ] Kisi asli project mein templates copy kar ke use shuru karna
+- [ ] Asli GitHub/Discord par test (`.env` mein webhook URL)
+- [ ] Phase 3: worktrees, quality gates, merge conflicts

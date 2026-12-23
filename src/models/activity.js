@@ -1,0 +1,65 @@
+import { STATUSES } from "../domain/status.js";
+import { APPEND_ONLY, define, lease, Mixed, ObjectId, project, task } from "./shared.js";
+
+export const TaskEvent = define("TaskEvent", "task_events", {
+  project, task,
+  seq: { type: Number, required: true },
+  type: { type: String, enum: ["created", "status", "progress", "linked", "imported"], required: true },
+  from: { type: String, enum: STATUSES },
+  to: { type: String, enum: STATUSES },
+  note: { type: String, maxlength: 5000 },
+}, [[{ task: 1, seq: 1 }, { unique: true }], [{ project: 1, created_at: -1 }]], APPEND_ONLY);
+
+export const NotificationJob = define("NotificationJob", "notification_jobs", {
+  project, task,
+  seq: { type: Number, required: true },
+  payload: { type: Mixed, required: true }, // already redacted
+  status: { type: String, enum: ["pending", "sent", "failed"], default: "pending" },
+  attempts: { type: Number, default: 0 },
+  next_attempt_at: { type: Date, default: Date.now },
+  last_error: String,
+  sent_at: Date,
+}, [[{ task: 1, seq: 1 }, { unique: true }], [{ status: 1, next_attempt_at: 1 }]]);
+
+export const Operation = define("Operation", "operations", {
+  key: { type: String, required: true }, // idempotency key
+  type: { type: String, enum: ["issue_create", "pr_create"], required: true },
+  project, task,
+  status: { type: String, enum: ["pending", "succeeded", "failed"], default: "pending" },
+  attempts: { type: Number, default: 0 },
+  result: Mixed,
+  last_error: String,
+  leases: { run: lease },
+}, [[{ key: 1 }, { unique: true }], [{ project: 1, status: 1 }]]);
+
+export const TestRun = define("TestRun", "test_runs", {
+  project, task,
+  command: { type: String, required: true },
+  source: { type: String, enum: ["project", "agent"], required: true },
+  commit: String,
+  passed: { type: Boolean, required: true },
+  exit_code: Number,
+  timed_out: { type: Boolean, default: false },
+  duration_ms: { type: Number, required: true, min: 0 },
+}, [[{ task: 1, created_at: -1 }]], APPEND_ONLY);
+
+export const AuditLog = define("AuditLog", "audit_logs", {
+  action: { type: String, required: true },
+  ok: { type: Boolean, required: true },
+  code: String,
+  project: { type: ObjectId, ref: "Project" },
+  task: { type: ObjectId, ref: "Task" },
+  session: String,
+  duration_ms: Number,
+}, [[{ project: 1, created_at: -1 }]], APPEND_ONLY);
+
+export const AgentSession = define("AgentSession", "agent_sessions", {
+  _id: String,
+  client: { type: String, required: true }, // name the MCP client reports
+  host: String,
+  pid: Number,
+  project: { type: ObjectId, ref: "Project" },
+  task: { type: ObjectId, ref: "Task" },
+  last_seen_at: { type: Date, required: true },
+  ended_at: Date,
+}, [[{ project: 1, last_seen_at: -1 }]]);

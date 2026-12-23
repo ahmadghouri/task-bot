@@ -1,8 +1,11 @@
 // Task Bot: development workflow MCP server (stdio). Each tool lives in src/tools/.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { closeDb, dbError, isConnectionError } from "./src/db/connection.js";
 import { BotError } from "./src/errors.js";
 import { redact } from "./src/redact.js";
+import { endSession, logCall } from "./src/services/activity.js";
+import { startWorker } from "./src/workers/background.js";
 import * as start from "./src/tools/start.js";
 import * as update from "./src/tools/update.js";
 import * as finish from "./src/tools/finish.js";
@@ -10,17 +13,39 @@ import * as resume from "./src/tools/resume.js";
 import * as status from "./src/tools/status.js";
 import * as setup from "./src/tools/setup.js";
 
-const server = new McpServer({ name: "task-bot", version: "2.1.0" });
+const server = new McpServer({ name: "task-bot", version: "2.2.0" });
 
 for (const tool of [start, update, finish, resume, status, setup]) {
   server.registerTool(tool.name, tool.config, async (input) => {
+    const meta = {}; // project and task, filled in by the tool
+    const began = Date.now();
+    const log = (code) => meta.project && logCall({ action: tool.name, client: server.server.getClientVersion()?.name, meta, code, ms: Date.now() - began });
     try {
-      return { content: [{ type: "text", text: await tool.handler(input) }] };
-    } catch (e) {
+      const text = await tool.handler(input, meta);
+      await log();
+      return { content: [{ type: "text", text }] };
+    } catch (raw) {
+      const e = isConnectionError(raw) ? dbError(raw) : raw;
       const code = e instanceof BotError ? e.code : "INTERNAL";
+      if (code !== "DB_UNAVAILABLE") await log(code);
       return { isError: true, content: [{ type: "text", text: redact(`❌ [${code}] ${e.message}`) }] };
     }
   });
 }
+
+const stopWorker = startWorker();
+let closing = false;
+async function shutdown() {
+  if (closing) return;
+  closing = true;
+  stopWorker();
+  setTimeout(() => process.exit(0), 5000).unref();
+  await endSession();
+  await closeDb().catch(() => {});
+  process.exit(0);
+}
+// The open database connection keeps the process alive, so follow the agent when it goes away.
+process.stdin.on("end", shutdown).on("close", shutdown);
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, shutdown);
 
 await server.connect(new StdioServerTransport());

@@ -1,0 +1,29 @@
+# Plan
+
+Har phase ke baad ruk kar approval. Push, merge, deploy sirf ijazat se.
+
+- [x] **Phase 1** Audit, critical fixes, tests
+- [x] **Phase 2** MongoDB, task states, duplicate rokna, recovery
+- [ ] **Phase 3** Worktrees, zyada quality gates (lint, typecheck, build), merge conflicts
+- [ ] **Phase 4** GitHub webhooks (`webhook_events`), Discord ticket sync, daily/weekly reports, Discord commands
+- [ ] **Phase 5** Agent memory (`task_memory`), Claude/Codex/Cursor handover, baqi MCP tools
+- [ ] **Phase 6** Admin dashboard (neeche ke rules), `users` aur permissions
+- [ ] **Phase 7** Multi-agent orchestration, remote agents (optional)
+
+Phase 3 se pehle: asli GitHub/Discord par ek test. Dashboard us test ke pass hone se pehle shuru nahi hoga.
+
+## Database rules (sab phases)
+
+MongoDB + Mongoose. SQLite/PostgreSQL nahi. Queries paginated aur indexed. Records mein plaintext secrets nahi. Tests asli MongoDB par. Tafseel: [DATABASE.md](DATABASE.md)
+
+## Dashboard rules (Phase 6)
+
+React, TypeScript, Tailwind CSS, shadcn/ui, Lucide icons. Docs: https://ui.shadcn.com/
+
+- UI sirf official shadcn/ui components se. Har element se pehle dekho ke component ya block maujood hai ya nahi, aur wahi use karo.
+- Dashboard layout, sidebar, login aur navigation ke liye shadcn/ui blocks.
+- Custom UI primitives nahi, shadcn components ki copy nahi. Material UI, Ant Design, Bootstrap, Chakra waghaira nahi.
+- Tailwind sirf layout, spacing, responsive aur alignment ke liye. Rang, borders, typography, dark mode shadcn theme variables se. Hardcoded rang ya alag design system nahi.
+- Shadcn se: sidebar, buttons, inputs, dialogs, sheets, data tables, forms, select, combobox, dropdowns, cards, badges, tabs, accordions, charts, tooltips, popovers, skeletons, toasts, pagination, command palette, empty states.
+- Feature components maujooda components ko jor kar. Business logic UI se alag. Tables, forms, filters aur status mapping ek jagah, pages mein duplicate nahi.
+- Saaf aur professional, responsive, har module mein ek jaisa, keyboard/accessibility, light + dark. Faltu animation ya decoration nahi.
