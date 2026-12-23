@@ -1,6 +1,6 @@
 {
   "name": "task-bot",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Development Workflow MCP Server - GitHub issues/branches/PRs + Discord tickets",
   "main": "index.js",
   "scripts": {
@@ -10,6 +10,7 @@
     "report": "node scripts/report.js",
     "discord-bot": "node discord-bot.js",
     "dashboard": "node dashboard-server.js",
+    "dashboard:build": "npm --prefix dashboard ci && npm --prefix dashboard run build",
     "dashboard:user": "node scripts/dashboard-user.js",
     "dashboard:seed": "node scripts/seed-dashboard.js"
   },

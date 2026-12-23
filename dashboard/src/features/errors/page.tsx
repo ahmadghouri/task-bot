@@ -19,7 +19,7 @@ export function ErrorsPage() {
   return (
     <Page title="Errors" description="What did not go through, what it means and what happens next.">
       <Tabs value={tab} onValueChange={(value) => setFilters({ ...DEFAULT_FILTERS, tab: value, pageSize: filters.pageSize })} className="gap-4">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto overflow-y-hidden">
           <TabsList>
             {tabs.map(({ value, label }) => (
               <TabsTrigger key={value} value={value}>
