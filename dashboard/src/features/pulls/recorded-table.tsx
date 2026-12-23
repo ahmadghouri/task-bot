@@ -5,7 +5,7 @@ import type { toParams } from "./filters"
 import { RecordedNote } from "./recorded-note"
 import type { IssueRow, PullRequestRow, RecordedPage } from "./types"
 
-type Props<T> = {
+type Props<T extends PullRequestRow | IssueRow> = {
   path: string
   params: ReturnType<typeof toParams>
   columns: ColumnDef<T>[]

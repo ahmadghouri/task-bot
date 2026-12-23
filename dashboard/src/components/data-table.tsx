@@ -36,6 +36,8 @@ import { formatNumber, formatTotal } from "@/lib/format"
 const features = tableFeatures({})
 
 // `className` is for layout, such as "hidden md:table-cell" or "text-right".
+export type { RowData }
+
 export type ColumnDef<T extends RowData> = TanStackColumnDef<
   typeof features,
   T

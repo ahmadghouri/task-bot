@@ -1,10 +1,10 @@
-import { DataTable, type ColumnDef } from "@/components/data-table"
+import { DataTable, type ColumnDef, type RowData } from "@/components/data-table"
 import { AsyncView } from "@/components/page"
 import type { useApi } from "@/hooks/use-api"
 import type { PanelProps } from "./filters"
 import type { Paged } from "./types"
 
-interface Props<T, R extends Paged<T>> extends PanelProps {
+interface Props<T extends RowData, R extends Paged<T>> extends PanelProps {
   state: ReturnType<typeof useApi<R>>
   columns: ColumnDef<T>[]
   rowKey: (row: T) => string
@@ -14,7 +14,7 @@ interface Props<T, R extends Paged<T>> extends PanelProps {
 }
 
 // One page of failures, with paging kept in the URL.
-export function ErrorTable<T, R extends Paged<T> = Paged<T>>({ state, columns, rowKey, truncated, emptyTitle, emptyText, setFilters }: Props<T, R>) {
+export function ErrorTable<T extends RowData, R extends Paged<T> = Paged<T>>({ state, columns, rowKey, truncated, emptyTitle, emptyText, setFilters }: Props<T, R>) {
   return (
     <AsyncView state={state} isEmpty={(data) => data.total === 0} emptyTitle={emptyTitle} emptyText={emptyText}>
       {(data) => (
