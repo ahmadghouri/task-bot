@@ -165,6 +165,22 @@ test("a dependency opens the next subtask only once it is merged, and the stale 
   assert.equal((await s.call("claim_task", { task: 4 })).code, "BRANCH_NOT_FOUND");
   assert.equal((await allTasks(x))[3].leases?.work, undefined, "a failed claim is given back");
 });
+test("create_subtask leaves the subtask free, also at the limit; another agent takes it with claim_task", async (t) => {
+  const x = makeRepo(t);
+  x.configure({ max_agents: 1 });
+  const [a, b] = [await x.server(), await x.server()];
+  assert.equal((await a.start("Parent work", { worktree: true })).code, undefined);
+  const parent = await Task.findOne({ title: "Parent work", worktree: { $regex: slash(x.box) } }).lean();
+  const made = await b.call("create_subtask", { parent: parent.number, title: "Child part", description: "part", checklist: ["one"] });
+  assert.equal(made.isError, false, made.text);
+  const child = await Task.findOne({ parent: parent._id }).lean();
+  assert.equal(child.leases?.work, undefined);
+  assert.equal((await b.call("claim_task")).code, "AGENT_LIMIT");
+  x.configure({ max_agents: 2 });
+  const got = await b.call("claim_task");
+  assert.equal(taken(got), child.number, got.text);
+  assert.notEqual((await work(child)).owner, (await work(parent)).owner);
+});
 test("Claude to Codex: blocked while open, takeover when asked, the old agent cannot finish", async (t) => {
   const x = makeRepo(t), [claude, codex] = await Promise.all([x.server(), x.server()]);
   x.configure({ test_command: "exit 0" });
