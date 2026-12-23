@@ -11,7 +11,9 @@
     "discord-bot": "node discord-bot.js",
     "dashboard": "node dashboard-server.js",
     "dashboard:user": "node scripts/dashboard-user.js",
-    "dashboard:seed": "node scripts/seed-dashboard.js"
+    "dashboard:seed": "node scripts/seed-dashboard.js",
+    "runner": "node runner.js",
+    "approve-run": "node scripts/approve-run.js"
   },
   "keywords": [],
   "type": "module",

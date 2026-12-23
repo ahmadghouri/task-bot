@@ -24,13 +24,14 @@ import * as subtask from "./src/tools/subtask.js";
 import * as blocker from "./src/tools/blocker.js";
 import * as reportTests from "./src/tools/report-tests.js";
 import * as claims from "./src/tools/claim.js";
+import * as runs from "./src/tools/runs.js";
 
 const server = new McpServer({ name: "task-bot", version: "2.5.0" });
 
 const tools = [
   start, update, finish, resume, status, setup, checks, cleanup, reports.daily, reports.weekly,
   projectContext, find, taskContext, memory, subtask, blocker, reportTests,
-  claims.claim, claims.release,
+  claims.claim, claims.release, runs.request, runs.status, runs.stop,
 ];
 for (const tool of tools) {
   server.registerTool(tool.name, tool.config, async (input) => {
