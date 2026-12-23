@@ -11,6 +11,7 @@ import { runChecks } from "../quality/run.js";
 import { redact } from "../redact.js";
 import { assertClean, CONFIG_FILE, projectConfig } from "../repo.js";
 import { findById } from "../repositories/tasks.js";
+import { claimTask, releaseTask } from "../services/claims.js";
 import { deliver } from "../services/notifications.js";
 import { runOnce } from "../services/operations.js";
 import { advance, transition } from "../services/tasks.js";
@@ -85,13 +86,15 @@ async function publishPr(root, task, { body, draft, note }) {
 export async function handler({ project_dir, test_command, draft, ...input }, meta) {
   const { repo, task } = await openTask(project_dir, meta);
   return withLease(Task, task._id, "finish", {}, async () =>
-    finish(repo, await findById(task._id), { summary: redact(input.summary), draft, agentCommand: test_command }));
+    finish(repo, await findById(task._id), { summary: redact(input.summary), draft, agentCommand: test_command, meta }));
 }
 
-async function finish(repo, task, { summary, draft, agentCommand }) {
+async function finish(repo, task, { summary, draft, agentCommand, meta }) {
   const { root } = repo;
   if (!task.active || task.status === "planning") throw new BotError("TASK_NOT_OPEN", `Task TB-${task.number} '${task.status}' hai, finish nahi ho sakta.`);
   if (task.status === "blocked") throw new BotError("TASK_BLOCKED", "Task blocked hai. Rukawat khatam ho to pehle update_task status: in_progress ke saath chalao.");
+  // Work that is already done is not stopped by the agent limit.
+  await claimTask(task._id, meta.session, { limit: Infinity, client: meta.client });
   await assertClean(repo, name);
 
   await git(root, "fetch", "origin", `+refs/heads/${task.base}:refs/remotes/origin/${task.base}`);
@@ -141,6 +144,7 @@ async function finish(repo, task, { summary, draft, agentCommand }) {
         },
       },
     });
+    if (!asDraft) await releaseTask(task._id, meta.session).catch(() => {}); // in review: another agent may handle the comments
     const discord = await deliver(task._id, { force: true, wait: 10_000 });
 
     return [

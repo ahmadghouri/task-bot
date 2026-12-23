@@ -9,6 +9,7 @@ import { Project } from "../models/index.js";
 import { redact } from "../redact.js";
 import { assertClean, baseBranch } from "../repo.js";
 import { findActiveByIssue, findActiveByTitle } from "../repositories/tasks.js";
+import { checkRoom, claimLimit, claimTask, releaseTask } from "../services/claims.js";
 import { deliver } from "../services/notifications.js";
 import { adopt } from "../services/links.js";
 import { rememberRequirements } from "../services/memory.js";
@@ -111,16 +112,23 @@ export async function handler(input, meta, checkLinks) {
   const ctx = await openProject(input.project_dir, meta);
   const { root } = ctx.repo;
   const { worktree: separate } = input;
+  const limit = claimLimit(ctx.repo);
   const { title, description, checklist, kind, agent, extra_labels: labels = [], priority = kind === "hotfix" ? "high" : "medium" } = redact(input);
   if (!separate) await assertClean(ctx.repo, name);
   const notes = await syncMerged(ctx);
+  let claimed;
 
   // One start at a time per project, so two agents cannot create the same issue.
   return withLease(Project, ctx.project._id, "start", { wait: 90_000 }, async () => {
     if (!separate) await assertClean(ctx.repo, name);
+    // Before a task or issue is made. A subtask stays unclaimed, so it needs no room.
+    if (!checkLinks) await checkRoom(ctx.project._id, meta.session, limit);
     const links = await checkLinks?.(ctx.project);
     const plan = await claim(ctx, { title, description, checklist, kind, priority, agent: agent || "AI agent", labels, client: meta.client }, links);
     meta.task = plan.task._id;
+    // A new subtask stays free for whoever takes it with claim_task.
+    if (plan.task.parent) notes.push(`ye subtask abhi kisi agent ke paas nahi. Khud kaam karna ho to pehle claim_task ko task: ${plan.task.number} do`);
+    else claimed = await claimTask(plan.task._id, meta.session, { limit, client: meta.client });
     const { task, reused } = await linkIssue(ctx.repo, plan.task, plan.base, plan.found, separate);
     const place = await checkout(ctx.repo, task, separate);
     const elsewhere = !samePath(place, root);
@@ -150,5 +158,8 @@ export async function handler(input, meta, checkLinks) {
       ...(elsewhere ? [`\n👉 Saara kaam is folder mein karo: ${place}\nHar task-bot tool ko project_dir: "${place}" do. Pehle wale folder ki branch aur files nahi chheri gayin.\nDependencies wahan install NAHI hain: pehle install karo (e.g. npm install).`] : []),
       "\nAb is branch par kaam karo. Bare steps ke baad update_task, aur mukammal hone par finish_task chalao.",
     ].join("\n");
+  }).catch(async (e) => {
+    if (claimed) await releaseTask(claimed._id, meta.session).catch(() => {}); // nothing to work on yet
+    throw e;
   });
 }

@@ -9,6 +9,12 @@ import { allTasks, commitIn, slash, wtDir } from "./support/tasks.mjs";
 const child = (s, title, more = {}) => s.call("create_subtask", { title, description: "part", checklist: ["one"], ...more });
 const dirs = { claude: "claude-code", codex: "codex-mcp-client" };
 const as = (x, client) => x.server({}, undefined, client);
+// A session that ends gives its claim back; until then nobody else gets the task.
+async function end(x, s) {
+  await s.client.close();
+  for (let i = 0; i < 100 && (await x.tasks())[0].leases?.work; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.ok(!(await x.tasks())[0].leases?.work, "claim given back");
+}
 
 describe("context", { concurrency: 2 }, () => {
 test("project context: facts only, no webhook URL, changes nothing", async (t) => {
@@ -106,11 +112,16 @@ test("handover: another client continues, the record names both, the notes are t
   await a.start();
   x.commit("work.txt");
   await a.call("save_task_memory", { entries: [{ kind: "decision", text: "Use JWT" }, { kind: "next_step", text: "Write the refresh test" }] });
-  assert.ok(!/Handover:/.test((await (await as(x, dirs.claude)).call("resume_task")).text), "a new session of the same agent");
+  await end(x, a);
+  const again = await as(x, dirs.claude), same = await again.call("resume_task");
+  assert.ok(!same.isError, same.text);
+  assert.ok(!/Handover:/.test(same.text), "a new session of the same agent");
 
   const b = await as(x, dirs.codex);
   assert.match((await b.call("get_task_context")).text, /Use JWT[\s\S]*A work\.txt/);
   assert.equal((await x.tasks())[0].agent, "Claude Code", "reading does not take over");
+  assert.equal((await b.call("resume_task")).code, "CLAIMED", "not while the first agent is still open");
+  await end(x, again);
   const r = await b.call("resume_task");
   assert.match(r.text, /Handover: Claude Code → Codex, commit [0-9a-f]{7} par/);
   assert.match(r.text, /Write the refresh test/);
@@ -124,7 +135,9 @@ test("handover: another client continues, the record names both, the notes are t
 });
 test("a task from before clients were recorded says so", async (t) => {
   const x = makeRepo(t);
-  await (await as(x, dirs.claude)).start();
+  const old = await as(x, dirs.claude);
+  await old.start();
+  await end(x, old);
   await Task.updateOne({ _id: (await x.tasks())[0]._id }, { $unset: { client: 1 } });
   assert.match((await (await as(x, "cursor-vscode")).call("resume_task")).text, /Claude Code \(us ka client record mein nahi tha\) → Cursor/);
 });

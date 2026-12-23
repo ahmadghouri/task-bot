@@ -43,7 +43,7 @@ export const Task = define("Task", "tasks", {
   merged_at: Date,
   completed_at: Date,
   import_key: String,
-  leases: { finish: lease, deliver: lease },
+  leases: { finish: lease, deliver: lease, work: lease }, // work = the agent that has the task (services/claims.js)
 }, [
   [{ project: 1, number: 1 }, { unique: true }],
   [{ project: 1, title_key: 1 }, whenActive()],
@@ -54,4 +54,5 @@ export const Task = define("Task", "tasks", {
   [{ project: 1, branch: 1, created_at: -1 }, { name: "branch_history" }],
   [{ parent: 1 }, { sparse: true }],
   [{ status: 1, "leases.finish.until": 1 }],
+  [{ "leases.work.owner": 1 }, { sparse: true }],
 ]);

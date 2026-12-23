@@ -20,6 +20,8 @@ Har repo ki `.git/taskbot-state.json` mein tasks aur Discord queue, lock files k
 | `audit_logs` | Har tool call ka nateeja; dashboard ke login, inkar aur tabdeeliyan | | Har tool, dashboard |
 | `webhook_events` | GitHub event ki ID, branch, commit, waqt. Poora payload nahi. 30 din baad khud delete | `delivery_id` | Webhook server |
 | `task_memory` | Agents ke notes: kind, text, kis ne, kis commit par | task + seq | start, save_task_memory, report_blocker |
+| `agent_runs` | Runner ki darkhwast, manzoori (hash), halat, nateeja. Raw output save nahi hota | Zinda run per task; `slot` | request_run, stop_run, approve-run, runner |
+| `runners` | Runner ka heartbeat, har PC ka ek | `_id` (PC ka naam) | runner |
 | `users` | Dashboard ke users: role, allowed projects, password ka sirf hash | `email` | `npm run dashboard:user`, Users page |
 | `dashboard_sessions` | Dashboard ke login (token ka sirf hash), expiry par khud mit-te hain | `token_hash` | Dashboard |
 
@@ -57,6 +59,8 @@ backlog → planning → in_progress → testing → review → merged → compl
 - **Transaction:** task, uski history aur Discord message ek saath save hote hain.
 - **Status badalna:** compare-and-set. Do agents ek saath badlein to ek jeetta hai, doosre ko `STALE_TASK` milta hai.
 - **Lease:** start, finish aur Discord bhejna ek waqt mein ek agent karta hai. Agent mar jaye to lease 30-60 second mein khud khatam.
+- **Claim:** `tasks.leases.work` = kis session ke paas task hai. 10 minute, session zinda ho to khud barhta hai, band hone par foran khatam. Takeover `task_events` mein `takeover` ke naam se. `projects.claim_seq` do claims ko ek saath had paar karne se rokta hai.
+- **Runs:** `awaiting_approval → approved → running → needs_review | failed | stopped | timed_out | interrupted`. Pehle do `stopped` ya `expired` bhi ho sakte hain. `audit_logs` mein `run_approve`, `run_start`, `run_finish`, `run_stop`.
 - **Operations:** issue/PR banane se pehle GitHub par dekha jata hai, is liye crash ke baad duplicate nahi banta.
 - **Discord retry:** 15s se shuru, har dafa dugna, zyada se zyada 1 ghanta. Jab tak bot chal raha ho worker bhejta hai.
 - **Secrets:** webhook URL aur `MONGO_URI` sirf `.env` mein. Test ka output database mein save nahi hota.

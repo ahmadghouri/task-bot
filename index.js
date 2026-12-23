@@ -5,7 +5,8 @@ import { closeDb, dbError, isConnectionError } from "./src/db/connection.js";
 import { BotError } from "./src/errors.js";
 import { redact } from "./src/redact.js";
 import { endSession, logCall, session } from "./src/services/activity.js";
-import { startWorker } from "./src/workers/background.js";
+import { releaseAll } from "./src/services/claims.js";
+import { keepClaims, startWorker } from "./src/workers/background.js";
 import * as start from "./src/tools/start.js";
 import * as update from "./src/tools/update.js";
 import * as finish from "./src/tools/finish.js";
@@ -22,12 +23,15 @@ import * as memory from "./src/tools/memory.js";
 import * as subtask from "./src/tools/subtask.js";
 import * as blocker from "./src/tools/blocker.js";
 import * as reportTests from "./src/tools/report-tests.js";
+import * as claims from "./src/tools/claim.js";
+import * as runs from "./src/tools/runs.js";
 
-const server = new McpServer({ name: "task-bot", version: "2.6.0" });
+const server = new McpServer({ name: "task-bot", version: "2.7.0" });
 
 const tools = [
   start, update, finish, resume, status, setup, checks, cleanup, reports.daily, reports.weekly,
   projectContext, find, taskContext, memory, subtask, blocker, reportTests,
+  claims.claim, claims.release, runs.request, runs.status, runs.stop,
 ];
 for (const tool of tools) {
   server.registerTool(tool.name, tool.config, async (input) => {
@@ -51,18 +55,21 @@ for (const tool of tools) {
 }
 
 const stopWorker = startWorker();
+const stopClaims = keepClaims(session);
 let closing = false;
 async function shutdown() {
   if (closing) return;
   closing = true;
   stopWorker();
   setTimeout(() => process.exit(0), 5000).unref();
+  stopClaims();
+  await releaseAll(session); // the next agent does not have to wait
   await endSession();
   await closeDb().catch(() => {});
   process.exit(0);
 }
 // The open database connection keeps the process alive, so follow the agent when it goes away.
 process.stdin.on("end", shutdown).on("close", shutdown);
-for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, shutdown);
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) process.on(signal, shutdown);
 
 await server.connect(new StdioServerTransport());

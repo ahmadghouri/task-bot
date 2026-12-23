@@ -1,5 +1,7 @@
 import { connectDb } from "../db/connection.js";
 import { setting } from "../env.js";
+import { redact } from "../redact.js";
+import { claimMs, hasClaimed, renewClaims } from "../services/claims.js";
 import { deliverDue } from "../services/notifications.js";
 import { recoverStuckTasks } from "../services/recovery.js";
 
@@ -30,4 +32,20 @@ export function startWorker(jobs = []) {
     clearInterval(timer);
     await running;
   };
+}
+
+// Renews the claims of one owner while this process lives. Separate from the worker, which can be switched off.
+export function keepClaims(owner) {
+  let lastError = "";
+  const timer = setInterval(async () => {
+    if (!hasClaimed(owner)) return; // do not open the database for nothing
+    try {
+      await renewClaims(owner);
+      lastError = "";
+    } catch (e) {
+      if (e.message !== lastError) console.error(`[task-bot] claims: ${redact(e.message)}`);
+      lastError = e.message;
+    }
+  }, claimMs() / 5);
+  return () => clearInterval(timer);
 }

@@ -21,6 +21,10 @@ AI agent (Claude Code / Codex / Cursor) ko task do → bot GitHub issue + branch
 | `create_subtask` | Task ka alag hissa: apna issue, branch, folder aur PR. `depends_on` se dependencies |
 | `report_blocker` | Task blocked + issue comment + Discord + memory entry |
 | `report_tests` | Bot ke bahar chale tests ki report. Verified **nahi**: gate pass nahi karti, reports mein nahi ginti |
+| `claim_task`, `release_task` | Agla tayyar subtask (ya diya hua task) apne naam karo, ya chhoro. Ek task par ek waqt mein ek agent |
+| `request_run` | Local runner se kaam ki darkhwast. Kuch chalata nahi: user apne terminal mein manzoor karta hai ([docs/RUNNER.md](docs/RUNNER.md)) |
+| `run_status` | Runner ki halat, runs ki list, badli hui files aur nateeja |
+| `stop_run` | Run ya us ki darkhwast foran roko |
 | `get_daily_report`, `get_weekly_report` | Client ko bhejne layak English report: mukammal, chalta aur ruka hua kaam, PRs, tests, waqt |
 
 Upar ke naye tools (`get_project_context` se `report_tests` tak) ka jawab text ke saath `structuredContent` (JSON) mein bhi aata hai.
@@ -78,6 +82,8 @@ Ye `CLAUDE.local.md`, `AGENTS.md`, `.taskbot.json`, Claude hook aur pre-push hoo
 
 `start_task` ko `worktree: true` do: task `<repo>-worktrees/<issue>-<naam>` folder mein khulta hai aur aap ka mojooda folder waisa hi rehta hai. Us folder mein dependencies khud install karni hoti hain, aur `.env` copy nahi hoti. Git 2.38 ya naya chahiye.
 
+Ek task par ek waqt mein ek agent: `start_task`, `resume_task` aur `claim_task` task us agent ke naam karte hain, session band ho to khud khali. `CLAIMED` aaye to user se poocho; `takeover: true` sirf user ke kehne par. Had: `.taskbot.json` mein `"max_agents": 3`. Khula session claim rakhta hai, is liye Claude se Codex par jane se pehle purana session band karo ya `release_task` chalao.
+
 ## Optional hisse
 
 | Command | Kaam | Tareeqa |
@@ -86,6 +92,7 @@ Ye `CLAUDE.local.md`, `AGENTS.md`, `.taskbot.json`, Claude hook aur pre-push hoo
 | `npm run discord-bot` | Discord commands: `/tasks /status /blocked /review /today /weekly /resume`. Sirf dekhne ke liye, sirf ijazat wale users aur channels | [docs/DISCORD_BOT.md](docs/DISCORD_BOT.md) |
 | `npm run report -- daily` | Terminal se report. `weekly`, `--date`, `--project`, `--all` bhi | |
 | `npm run dashboard` | Browser mein dashboard: projects, tasks, board, PRs, checks, analytics, errors, reports, users, audit log. Pehle `npm run dashboard:build` aur `npm run dashboard:user -- email --role owner` | [docs/DASHBOARD.md](docs/DASHBOARD.md) |
+| `npm run runner` | Local runner: aap ki manzoori se Claude Code ek task par kaam kare. **Default band**, sirf files badalta hai. Agent ka apne folder tak mehdood hona abhi sabit nahi | [docs/RUNNER.md](docs/RUNNER.md) |
 
 Discord ka pehla card hamesha task ki taaza halat dikhata hai. Baqi updates usi ticket ke andar aate hain.
 

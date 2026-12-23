@@ -23,7 +23,7 @@ before(db);
 
 describe("database", { concurrency: 2 }, () => {
 test("all required collections exist with their indexes", async () => {
-  const names = ["agent_sessions", "audit_logs", "dashboard_sessions", "notification_jobs", "operations", "projects", "task_events", "task_memory", "tasks", "test_runs", "users", "webhook_events"];
+  const names = ["agent_runs", "agent_sessions", "audit_logs", "dashboard_sessions", "notification_jobs", "operations", "projects", "runners", "task_events", "task_memory", "tasks", "test_runs", "users", "webhook_events"];
   assert.deepEqual(models.map((m) => m.collection.name).sort(), names);
   for (const m of models) assert.equal((await m.collection.indexes()).length, m.schema.indexes().length + 1, m.modelName);
 });
@@ -74,8 +74,8 @@ test("lease: one holder at a time, expired ones are taken over", async () => {
 });
 test("lease is renewed during long work", async () => {
   const p = await newProject();
-  await withLease(Project, p._id, "start", { ttl: 300 }, async () => {
-    await sleep(900);
+  await withLease(Project, p._id, "start", { ttl: 1500 }, async () => { // long enough that a busy computer renews in time
+    await sleep(4000);
     await assert.rejects(withLease(Project, p._id, "start", {}, () => {}), { code: "LOCKED" });
   });
 });

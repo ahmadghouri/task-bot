@@ -11,6 +11,7 @@ export const Project = define("Project", "projects", {
   protected_branches: [String],
   discord: { enabled: { type: Boolean, default: false } }, // the webhook URL itself stays in .env
   task_seq: { type: Number, default: 0 },
+  claim_seq: Number, // +1 on every claim, so claims of one project cannot overlap
   legacy_imported_at: Date,
   leases: { start: lease },
 }, [[{ key: 1 }, { unique: true }]]);
