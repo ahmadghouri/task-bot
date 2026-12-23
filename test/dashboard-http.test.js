@@ -14,7 +14,7 @@ before(async () => {
   routes = await loadRoutes();
 });
 
-const needed = { "/api/reports": "?period=day", "/api/board/column": "?status=review", "/api/errors/calls": "?code=CHECKS_FAILED" };
+const needed = { "/api/reports": "?kind=daily", "/api/board/column": "?status=review", "/api/errors/calls": "?code=CHECKS_FAILED" };
 async function idFor(path, project) {
   if (path.startsWith("/api/tasks/")) return (await Task.findOne({ project: project._id, status: "merged" }).lean())._id;
   if (path.startsWith("/api/test-runs/")) return (await TestRun.findOne({ project: project._id }).lean())._id;
