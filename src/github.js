@@ -114,8 +114,11 @@ export function tickItems(body, items) {
   return { body: lines.join("\n"), ticked, unmatched };
 }
 
-export async function findPr(root, branch, state = "open") {
-  const r = await ghRetry(root, "pr", "list", "--head", branch, "--state", state, "--json", "url,isDraft,state");
+export const findPr = (root, branch, state) => listPr(branch, { cwd: root }, state);
+export const prOfBranch = async (branch, where) => (await listPr(branch, where, "all"))?.url;
+
+async function listPr(branch, { cwd, repo }, state = "open") {
+  const r = await ghRetry(cwd, "pr", "list", ...(repo ? ["--repo", repo] : []), "--head", branch, "--state", state, "--json", "url,isDraft,state");
   try {
     if (r.ok) return JSON.parse(r.out || "[]")[0];
   } catch {}

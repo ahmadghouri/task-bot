@@ -2,6 +2,7 @@
 import { connectDb, inTransaction } from "../db/connection.js";
 import { webhookOf } from "../discord.js";
 import { setting } from "../env.js";
+import { prOfBranch } from "../github.js";
 import { NotificationJob, Project, Task } from "../models/index.js";
 import { redact } from "../redact.js";
 import { reportZone } from "../reports/period.js";
@@ -77,7 +78,10 @@ export async function queueReminders(now = new Date()) {
       const project = await Project.findById(old.project).select("name key").lean();
       if (!project || !webhookOf(project.name)) continue;
       // It may have been merged or closed on GitHub meanwhile; that is then announced instead.
-      await refreshTask(old._id, { ...(project.key.startsWith("local:") ? { cwd: old.worktree } : { repo: project.key }), checkIssue: true });
+      const where = project.key.startsWith("local:") ? { cwd: old.worktree } : { repo: project.key };
+      // A PR opened without the bot: its merge closes the issue, which alone would look like a cancelled task.
+      const prUrl = old.pr_url || !old.branch ? undefined : await prOfBranch(old.branch, where);
+      await refreshTask(old._id, { ...where, prUrl, checkIssue: true });
       const task = await findById(old._id);
       if (task.active && isDue(task, now, quiet)) await remind(task, now);
     } catch (e) {

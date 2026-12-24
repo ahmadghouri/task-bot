@@ -161,6 +161,7 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - **Mention:** PR tayyar, tests fail, kaam ruka ya task bhoola hua ho to user ko mention; baqi messages bina awaz ke. Dashboard mein "Call me in Discord"
 - **Yaad dehani:** 12 ghante khamosh task par agla qadam likh kar message, din mein ek dafa, zyada se zyada 3
 - Tests: poora suite 501 mein se 500 pass, nakli GitHub/Discord par. 1 fail purana test tha jise nayi `require_task` line ka pata nahi tha; theek kar ke us ki file dobara chalayi, sab pass. Dashboard ka naya card browser mein desktop aur phone par dekha
+- v2.10.1: bot ke bahar banaya aur merge kiya PR bhi pehchana jata hai. Warna yaad dehani se pehle ki GitHub check task ko "cancelled" likh deti
 - **Verify nahi hua:** asli Discord par mention aur bina awaz ke message
 
 ### Baqi kaam (pending)

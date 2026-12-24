@@ -167,6 +167,19 @@ test("reminders: GitHub out of reach means no reminder yet", async () => {
   assert.equal(await NotificationJob.countDocuments({ task: id }), 1);
 });
 
+test("reminders: a PR opened and merged without the bot completes the task", async () => {
+  const project = await newProject("by-hand");
+  edit((d) => {
+    d.issues = [7, 8].map((number) => ({ number, state: "CLOSED", closedAt: "2026-05-10T01:00:00Z" }));
+    d.prs = [{ url: "https://github.com/x/by-hand/pull/8", head: "feat/7", state: "MERGED", mergedAt: "2026-05-10T01:00:00Z" }];
+  });
+  const id = await quietTask(project, 20, { number: 7 }), closed = await quietTask(project, 20, { number: 8 });
+  await queueReminders(NOON);
+  const task = await Task.findById(id).lean();
+  assert.deepEqual([task.status, task.pr_url], ["completed", "https://github.com/x/by-hand/pull/8"]);
+  assert.equal((await Task.findById(closed)).status, "cancelled", "closed without any PR");
+});
+
 test("the reminder names the next step", () => {
   const step = (t) => nextStep({ status: "in_progress", ...t });
   assert.match(step({ checklist: ["a", "b"], checklist_done: ["a"] }), /1 step baqi/);
