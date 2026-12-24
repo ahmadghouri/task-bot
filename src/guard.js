@@ -7,6 +7,9 @@ import { CONFIG_FILE } from "./repo.js";
 import { parse } from "./shell.js";
 
 const START_FIRST = "Pehle task-bot ka start_task chalao, wo feature branch bana dega.";
+const NO_TASK = (branch) =>
+  `Branch '${branch}' ka koi chalta task nahi, is liye yahan file change mana hai. Pehle start_task chalao (purana kaam ho to resume_task). ` +
+  "Agar task-bot ke tools is session mein nahi hain to kaam yahin rok do aur user se kaho: VS Code window reload kar ke nayi chat khole.";
 const LOCAL_WRITES = new Set(["commit", "merge", "rebase", "cherry-pick", "revert", "am", "apply", "rm", "mv"]);
 const WRAPPERS = new Set(["sudo", "env", "command", "exec", "time", "nohup", "xargs", "then", "do", "else", "if", "while", "!"]);
 const SHELLS = new Set(["bash", "sh", "zsh", "dash", "cmd", "powershell", "pwsh"]);
@@ -49,18 +52,19 @@ function resolvePath(p, cwd) {
 
 const isSink = (p) => /^(\/dev\/|nul$|\$null$|&)/i.test(p);
 
-// inspect(path) -> { branch, protectedBranches: Set } of the repo holding that path, or null
+// inspect(path) -> { branch, protectedBranches: Set, noTask } of the repo holding that path, or null
+// noTask: the project wants a task for every change and this branch has none.
 export function check({ tool, input, cwd }, inspect) {
-  const onProtected = (p) => {
+  const whyNot = (p, what) => {
     const repo = inspect(p);
-    return repo && repo.protectedBranches.has(repo.branch) ? repo.branch : null;
+    if (repo?.protectedBranches.has(repo.branch)) return `'${repo.branch}' ${what} mana hai. ${START_FIRST}`;
+    return repo?.noTask ? NO_TASK(repo.branch) : null;
   };
   const checkFile = (file) => {
     if (path.basename(file) === CONFIG_FILE)
       return `${CONFIG_FILE} quality gate ki setting hai, isay sirf user khud badal sakta hai.`;
     if (path.basename(file).toLowerCase() === RUNNER_CONFIG) return RUNNER_ONLY;
-    const b = onProtected(file);
-    return b && `'${b}' branch par direct file change mana hai. ${START_FIRST}`;
+    return whyNot(file, "branch par direct file change");
   };
 
   if (tool !== "Bash" && tool !== "PowerShell") {
@@ -111,8 +115,7 @@ export function check({ tool, input, cwd }, inspect) {
       const code = [...args, ...bodies].join("\n");
       if (code.toLowerCase().includes(RUNNER_CONFIG) && CODE_WRITES.test(code)) return RUNNER_ONLY;
       const inPlace = name === "perl" && args.some((a) => /^-\w*i/.test(a));
-      const b = (inPlace || CODE_WRITES.test(code)) && onProtected(dir);
-      return b ? `'${b}' par script se file change mana hai. ${START_FIRST}` : null;
+      return inPlace || CODE_WRITES.test(code) ? whyNot(dir, "par script se file change") : null;
     }
     if (name === "sed" && args.some((a) => /^(-[a-zA-Z]*i|--in-place)/.test(a))) {
       const file = args.filter((a) => !a.startsWith("-")).pop();
@@ -145,8 +148,7 @@ export function check({ tool, input, cwd }, inspect) {
     if (sub === "push") return checkPush(rest, dir);
     if (sub === "branch" && rest.some((a) => /^-\w*D/.test(a) || a === "--force"))
       return "Branch zabardasti delete karna sirf user ka faisla hai.";
-    const branch = LOCAL_WRITES.has(sub) && onProtected(dir);
-    return branch ? `'${branch}' par git ${sub} mana hai. ${START_FIRST}` : null;
+    return LOCAL_WRITES.has(sub) ? whyNot(dir, `par git ${sub}`) : null;
   }
 
   function checkPush(args, dir) {

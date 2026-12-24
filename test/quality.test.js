@@ -157,7 +157,7 @@ test("setup fills missing checks and never replaces the user's own", async (t) =
   const r = await s.call("setup_project");
   assert.match(r.text, /stack = node[\s\S]*check lint: my-lint\n[\s\S]*check typecheck: set nahi[\s\S]*check test: npm test \(khud detect/);
   const saved = () => JSON.parse(fs.readFileSync(path.join(x.dir, ".taskbot.json")));
-  const want = { base_branch: "main", checks: { lint: "my-lint", test: "npm test", build: "npm run build" }, setup_command: "npm ci" };
+  const want = { base_branch: "main", require_task: true, checks: { lint: "my-lint", test: "npm test", build: "npm run build" }, setup_command: "npm ci" };
   assert.deepEqual(saved(), want);
   assert.equal((await s.call("setup_project", { test_command: "exit 0" })).code, "TEST_COMMAND_LOCKED");
   assert.ok(!(await s.call("setup_project", { test_command: "npm test" })).isError);
@@ -166,6 +166,6 @@ test("setup fills missing checks and never replaces the user's own", async (t) =
 
   x.configure({ base_branch: "main", test_command: "old" });
   await s.call("setup_project");
-  assert.deepEqual(saved(), { base_branch: "main", test_command: "old", checks: { lint: "npm run lint", build: "npm run build" } });
+  assert.deepEqual(saved(), { base_branch: "main", test_command: "old", require_task: true, checks: { lint: "npm run lint", build: "npm run build" } });
 });
 });

@@ -155,6 +155,14 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - Rang: shadcn/ui ka blue theme. Koi page ya data nahi hataya
 - Tests: dashboard ke 174/174 pass, typecheck, lint, build pass. Browser mein farzi data par desktop aur phone dekhe
 
+### v2.10 — Rozana ki rukawatein kam
+- **Purana bot khud ruk jata hai:** asli istemal mein ek purani window ka bot POS ki updates ghalat channel mein bhej raha tha. Ab version badalte hi purana process Discord par kuch nahi bhejta aur reload ka kehta hai
+- **Task ke baghair kaam nahi:** Claude ka hook bina task wali branch par file change aur commit rokta hai (`require_task`)
+- **Mention:** PR tayyar, tests fail, kaam ruka ya task bhoola hua ho to user ko mention; baqi messages bina awaz ke. Dashboard mein "Call me in Discord"
+- **Yaad dehani:** 12 ghante khamosh task par agla qadam likh kar message, din mein ek dafa, zyada se zyada 3
+- Tests: poora suite 501 mein se 500 pass, nakli GitHub/Discord par. 1 fail purana test tha jise nayi `require_task` line ka pata nahi tha; theek kar ke us ki file dobara chalayi, sab pass. Dashboard ka naya card browser mein desktop aur phone par dekha
+- **Verify nahi hua:** asli Discord par mention aur bina awaz ke message
+
 ### Baqi kaam (pending)
 - [x] Asli test, alag private repo aur asli Discord webhook par: setup, issue, branch, checklist update, checks (2/2 pass), PR. Bot ne Discord par har qadam "done" bataya
 - [ ] Asli test baqi: merge ke baad ki haalat, GitHub webhooks, Discord bot, do agents ka handover, runner

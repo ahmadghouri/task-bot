@@ -53,6 +53,7 @@ export async function handler({ project_dir, ...input }, meta) {
     ...(done_items && { set: { checklist_done: done_items } }),
     note: note + (done ? "\n" + done : ""),
     notify: {
+      mention: status === "blocked",
       embed: {
         title: status === "blocked" ? `⛔ Task #${task.issue} — Blocked` : `📝 Task #${task.issue} — Progress update`,
         description: note.slice(0, 1000) + (done ? "\n\n" + done.slice(0, 2000) : ""),

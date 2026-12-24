@@ -38,6 +38,7 @@ async function blockPr(task, checked) {
     set: { tests_summary: redact(forCard(checked)), tests_verified: false },
     note: forHistory(checked),
     notify: {
+      mention: true,
       embed: {
         title: `❌ Task #${task.issue} — ${names} FAIL`,
         description: `PR block kar diya gaya.\n${forFailureCard(checked)}`,
@@ -130,6 +131,7 @@ async function finish(repo, task, { summary, draft, agentCommand, meta }) {
       ...(ci && ci.sha !== head && { unset: { ci: 1 } }),
       note: `PR ${url}${asDraft ? " (draft)" : ""}${allowedFailures && `. ${allowedFailures}`}`,
       notify: {
+        mention: !asDraft,
         embed: {
           title: asDraft ? `📝 Task #${task.issue} — Draft PR` : `✅ Task #${task.issue} — Review ready`,
           description: summary.slice(0, 800),

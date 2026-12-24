@@ -40,6 +40,8 @@ Upar ke naye tools (`get_project_context` se `report_tests` tak) ka jawab text k
 ## Hifazat (guards)
 
 - **Claude Code hook** (`src/guard.js`): `main`, `master`, base branch aur `protected_branches` par file edits, commits aur aam shell writes block. Har branch par force-push, `gh pr merge`, zabardasti branch delete aur hook bypass block.
+- **Task lazmi** (`"require_task": true`, `setup_project` khud lagata hai): jis branch ka koi chalta task na ho us par Claude na file badal sakta hai na commit. Jawab 10 minute yaad rehta hai. Band karna ho to user `.taskbot.json` mein `false` kare. Pehle se set projects mein `setup_project` dobara chalane par lagta hai.
+- **Purana process**: bot ka version badle to pehle se khule bots Discord par kuch nahi bhejte, messages queue mein rakhte hain aur batate hain ke window reload karein.
 - **Git pre-push hook**: terminal se bhi in branches par direct push block. Husky jaise apne hooks folder wale projects mein install **nahi** hota; `setup_project` saaf bata deta hai.
 - **Checks**: sirf `.taskbot.json` ke checks PR ko "ready" karte hain. Koi fail → PR nahi banta. `test` set nahi → PR sirf **draft**. Fail check user ki likhi ijazat se guzar sakta hai, lekin PR mein FAIL hi likha aata hai.
 - **Secrets**: GitHub/Discord par jane wale text se passwords/tokens chhupaye jate hain. Test ka output Discord par jata hi nahi.
@@ -68,6 +70,7 @@ Ye `CLAUDE.local.md`, `AGENTS.md`, `.taskbot.json`, Claude hook aur pre-push hoo
 {
   "base_branch": "develop",
   "protected_branches": ["staging"],
+  "require_task": true,
   "checks": { "lint": "npm run lint", "typecheck": "npx tsc --noEmit", "test": "npm test", "build": "npm run build" },
   "setup_command": "npm ci",
   "allow_failures": [{ "check": "lint", "reason": "purane errors", "until": "2027-01-31" }]
@@ -108,6 +111,11 @@ Ek task par ek waqt mein ek agent: `start_task`, `resume_task` aur `claim_task` 
 `DISCORD_WEBHOOK_URL` aam channel hai: jis project ki apni line na ho wo wahan jata hai. URL wali line mein aage kuch aur (comment bhi) na likhein. Do projects ek hi URL bhi use kar sakte hain. Channel badalna ho to pehle us project ke chalte tasks khatam karein: un ke ticket purane channel mein hain. Ek hi naam ke do repo (alag owners) ek hi line use karte hain.
 
 Discord ka pehla card hamesha task ki taaza halat dikhata hai. Baqi updates usi ticket ke andar aate hain.
+
+## Kab bulaye, kab yaad dilaye
+
+- **Mention:** dashboard → **Discord and settings** → **Call me in Discord** mein apni Discord user ID daalein (ya `.env` mein `DISCORD_MENTION_USER`). PR tayyar ho, tests fail hon, kaam ruk jaye ya task bhool jaye to aap ko mention aata hai; baqi messages bina awaz ke aate hain.
+- **Yaad dehani:** 12 ghante (`TASKBOT_REMIND_HOURS`, `0` = band) kisi task par kuch na ho to agla qadam likh kar message aata hai. Phir har 24 ghante baad, zyada se zyada 3 dafa, sirf subah 9 se raat 9 tak. Pehle GitHub dekha jata hai, is liye merge ho chuke kaam ki yaad dehani nahi aati. Sirf tab chalta hai jab koi Claude window ya `npm run server` khula ho.
 
 ## Zaruri baatein
 

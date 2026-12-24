@@ -6,6 +6,7 @@ import { useApi } from "@/hooks/use-api"
 
 import { DiscordChannels } from "./discord-channels"
 import { IntegrationCard } from "./integration-card"
+import { MentionCard } from "./mention-card"
 import type { IntegrationsResponse } from "./types"
 
 export function IntegrationsPage() {
@@ -25,13 +26,14 @@ export function IntegrationsPage() {
         {(data) => (
           <div className="flex flex-col gap-4">
             <DiscordChannels onChanged={integrations.reload} />
+            <MentionCard />
             <Alert>
               <Info aria-hidden="true" />
               <AlertTitle>Configured does not mean tested</AlertTitle>
               <AlertDescription>
-                It means the required settings are filled in. Discord webhooks
-                can be changed above; the other settings are changed in the .env
-                file in the Task Bot folder. Values are never shown here.
+                It means the required settings are filled in. The
+                Discord settings above can be changed here; the others are
+                changed in the .env file in the Task Bot folder. Values are never shown here.
               </AlertDescription>
             </Alert>
             <div className="grid gap-4 lg:grid-cols-2">

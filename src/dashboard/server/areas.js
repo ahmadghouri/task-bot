@@ -1,6 +1,6 @@
 // Every area of the dashboard, by the name of its file in ../routes. A file that is not listed here answers nothing.
 export const AREAS = [
-  "agents", "analytics", "audit", "board", "discord-channels", "errors", "integrations", "overview", "projects", "pulls", "reports", "task-detail", "tasks", "test-reports", "users",
+  "agents", "analytics", "audit", "board", "discord-channels", "discord-mention", "errors", "integrations", "overview", "projects", "pulls", "reports", "task-detail", "tasks", "test-reports", "users",
 ];
 
 export async function loadRoutes(areas = AREAS) {

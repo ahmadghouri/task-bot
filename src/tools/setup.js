@@ -77,6 +77,7 @@ export async function handler({ project_dir, test_command }, meta) {
   if (test_command && set.test && set.test !== test_command)
     throw new BotError("TEST_COMMAND_LOCKED", `test_command pehle se set hai: "${set.test}". Badalna ho to user khud ${CONFIG_FILE} edit kare.`);
   cfg.base_branch ||= await baseBranch(repo);
+  cfg.require_task ??= true;
   if (test_command && !set.test) cfg.test_command = set.test = test_command;
   const { stack, checks: proposed } = detect(root);
   const added = CHECKS.filter((c) => !set[c] && proposed[c]);
@@ -105,6 +106,7 @@ export async function handler({ project_dir, test_command }, meta) {
 
   atomicWrite(path.join(root, CONFIG_FILE), JSON.stringify(cfg, null, 2) + "\n");
   done.push(`${CONFIG_FILE}: base_branch = ${cfg.base_branch}, stack = ${stack.join(", ") || "maloom nahi"}`);
+  done.push(cfg.require_task ? `Claude hook: task ke baghair koi file change nahi hogi (band karna ho to user ${CONFIG_FILE} mein "require_task": false kare)` : `task lazmi nahi (${CONFIG_FILE} mein "require_task": false)`);
   const { checks } = qualityConfig(cfg);
   for (const c of CHECKS) {
     const missing = c === "test" ? "SET NAHI (PR sirf draft banenge)" : "set nahi";

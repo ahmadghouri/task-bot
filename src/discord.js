@@ -14,6 +14,12 @@ export const ownWebhook = (project) => setting(webhookName(project)).trim();
 export const webhookOf = (project) => ownWebhook(project) || setting("DISCORD_WEBHOOK_URL").trim();
 export const allWebhooks = () => settingNames().filter((n) => /^DISCORD_WEBHOOK_URL(_\w+)?$/.test(n)).map((n) => setting(n).trim()).filter(Boolean);
 
+// The person to call when a task needs them. Everything else then arrives without a sound.
+export const MENTION_SETTING = "DISCORD_MENTION_USER";
+export const USER_ID = /^\d{17,20}$/;
+export const mentionUser = () => { const id = setting(MENTION_SETTING).trim(); return USER_ID.test(id) ? id : ""; };
+const SILENT = 1 << 12; // SUPPRESS_NOTIFICATIONS
+
 export const WEBHOOK_FORMAT = /^https:\/\/(?:\w+\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+\/?(?:\?\S*)?$/i;
 
 // Asks Discord about a webhook without posting anything. -> its name
@@ -44,7 +50,7 @@ async function request(method, url, body) {
       res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, allowed_mentions: { parse: [] } }),
+        body: JSON.stringify({ allowed_mentions: { parse: [] }, ...body }),
         signal: AbortSignal.timeout(10_000),
       });
       json = await res.json().catch(() => ({}));
@@ -62,12 +68,15 @@ async function request(method, url, body) {
 const unreachable = { retryLater: true, note: "Discord tak pohanch nahi hui" };
 
 // -> { discord } sent | { note } rejected for good | { retryLater, note }
-export async function send(hook, task, { content, embed, threadName }) {
+export async function send(hook, task, { content, embed, threadName, mention }) {
+  const user = mentionUser();
+  const text = [mention && user && `<@${user}>`, content].filter(Boolean).join(" ");
   const threadId = task.discord?.thread_id;
   let plain = task.discord?.mode === "plain";
   const post = () => request("POST", webhook(hook, "", { wait: "true", thread_id: threadId }), {
     username: "DevFlow Bot",
-    ...(content && { content: content.slice(0, 1900) }),
+    ...(text && { content: text.slice(0, 1900) }),
+    ...(user && (mention ? { allowed_mentions: { parse: [], users: [user] } } : { flags: SILENT })),
     ...(embed && { embeds: [embed] }),
     ...(!threadId && !plain && { thread_name: (threadName || `#${task.issue} ${task.title}`).slice(0, 95) }),
   });

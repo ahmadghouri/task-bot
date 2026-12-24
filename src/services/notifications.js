@@ -6,6 +6,7 @@ import { NotificationJob, Project, Task } from "../models/index.js";
 import { redact } from "../redact.js";
 import { CARD_SEQ, countPending, nextFor, tasksWithDueJobs } from "../repositories/notifications.js";
 import { findById } from "../repositories/tasks.js";
+import { outdated } from "../version.js";
 
 const MAX_DELAY = 60 * 60_000;
 export const retryDelay = (attempts) => Math.round(Math.min(15_000 * 2 ** attempts, MAX_DELAY) * (0.8 + Math.random() * 0.2));
@@ -30,6 +31,7 @@ export async function deliver(taskId, { force = false, wait = 0 } = {}) {
     const { name } = await Project.findById(project).select("name").lean();
     const hook = webhookOf(name);
     if (!hook) return "DISCORD_WEBHOOK_URL set nahi (.env), Discord skip";
+    if (outdated()) return "queue mein hai (ye bot process purana hai)"; // it may not know this channel or message
     return await withLease(Task, taskId, "deliver", { ttl: 60_000, wait }, () => drain(taskId, force, hook));
   } catch (e) {
     return `queue mein hai (${e.message})`;
@@ -74,7 +76,7 @@ async function messageDone(session, job, sentTask, r) {
   const { message_id, ...ticket } = r.discord;
   const discord = { ...ticket, ...(job.payload.card && message_id && { message_id }) };
   const set = Object.fromEntries(Object.entries(discord).map(([k, v]) => [`discord.${k}`, v]));
-  const now = await Task.findOneAndUpdate({ _id: sentTask._id }, { $set: set }, { session, returnDocument: "after" }).lean();
+  const now = await Task.findOneAndUpdate({ _id: sentTask._id }, { $set: set }, { session, returnDocument: "after", timestamps: false }).lean();
   // A change made while the first card was on its way could not know its id yet.
   if (discord.message_id && now.version !== sentTask.version) await queueCard(session, now);
 }
@@ -82,7 +84,7 @@ async function messageDone(session, job, sentTask, r) {
 async function cardDone(session, job, r) {
   // A newer version was asked for in the meantime: the job stays pending and runs again.
   await NotificationJob.updateOne({ _id: job._id, card_version: job.card_version }, { $inc: { attempts: 1 }, $set: outcome(r) }, { session });
-  if (r.gone) await Task.updateOne({ _id: job.task }, { $unset: { "discord.message_id": 1 } }, { session });
+  if (r.gone) await Task.updateOne({ _id: job.task }, { $unset: { "discord.message_id": 1 } }, { session, timestamps: false });
 }
 
 export async function deliverDue() {

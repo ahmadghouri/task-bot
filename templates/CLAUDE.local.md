@@ -21,6 +21,8 @@ Is project mein har kaam Task Bot ke zariye hota hai. `task-bot` MCP server ke t
 13. Rukawat par `report_blocker`. Bara alag hissa ho to `create_subtask`. Bot ke bahar chalaye tests `report_tests` se (ye verified nahi ginte).
 14. Kai agents hon to `claim_task` agla tayyar subtask deta hai, `release_task` chhorta hai. `CLAIMED` aaye to user se poocho; `takeover: true` sirf user ke saaf kehne par. `request_run` bhi sirf user ke kehne par.
 
+15. `task-bot` ke tools is session mein na hon to code ka kaam **shuru mat karo**. User se kaho: VS Code window reload kar ke nayi chat khole. Tool ke jawab mein "Task Bot update ho chuka hai" aaye to bhi user ko yahi batao.
+
 ## Commits
 
 - Chhote, focused commits; message mein batao kya aur kyun.

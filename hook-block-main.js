@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { check } from "./src/guard.js";
+import { hasTask, rememberedTask } from "./src/has-task.js";
 import { mainRootOf, projectConfig } from "./src/repo.js";
 
 const git = (dir, ...args) =>
@@ -34,16 +35,23 @@ function inspectDir(dir) {
   } catch {}
   const cfg = projectConfig({ root, mainRoot: mainRootOf(root, common) });
   for (const b of [cfg.base_branch, ...(cfg.protected_branches || [])]) if (b) protectedBranches.add(b);
-  return { branch, protectedBranches };
+  // "HEAD": a rebase or bisect is under way
+  const wanted = cfg.require_task === true && branch !== "HEAD" && !protectedBranches.has(branch);
+  return { dir, common, branch, protectedBranches, noTask: wanted && !rememberedTask(common, branch) };
 }
 
 let raw = "";
 process.stdin.on("data", (d) => (raw += d));
-process.stdin.on("end", () => {
+process.stdin.on("end", async () => {
   let reason;
   try {
     const j = JSON.parse(raw);
-    reason = check({ tool: j.tool_name, input: j.tool_input, cwd: j.cwd || process.cwd() }, inspect);
+    const ask = () => check({ tool: j.tool_name, input: j.tool_input, cwd: j.cwd || process.cwd() }, inspect);
+    reason = ask();
+    // The database is asked only when the answer depends on it, and then remembered for a while.
+    const open = reason ? [...seen.values()].filter((r) => r?.noTask) : [];
+    for (const repo of open) repo.noTask = !(await hasTask(repo));
+    if (open.length) reason = ask();
   } catch (e) {
     reason = `Guard check nahi kar saka (${e.message}).`; // never let an unchecked call through
   }
@@ -51,4 +59,5 @@ process.stdin.on("end", () => {
     console.error("BLOCKED: " + reason);
     process.exit(2);
   }
+  process.exit(0);
 });

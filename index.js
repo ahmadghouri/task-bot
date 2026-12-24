@@ -6,6 +6,8 @@ import { BotError } from "./src/errors.js";
 import { redact } from "./src/redact.js";
 import { endSession, logCall, session } from "./src/services/activity.js";
 import { releaseAll } from "./src/services/claims.js";
+import { remindWaiting } from "./src/services/reminders.js";
+import { outdated, VERSION } from "./src/version.js";
 import { keepClaims, startWorker } from "./src/workers/background.js";
 import * as start from "./src/tools/start.js";
 import * as update from "./src/tools/update.js";
@@ -26,7 +28,7 @@ import * as reportTests from "./src/tools/report-tests.js";
 import * as claims from "./src/tools/claim.js";
 import * as runs from "./src/tools/runs.js";
 
-const server = new McpServer({ name: "task-bot", version: "2.9.0" });
+const server = new McpServer({ name: "task-bot", version: VERSION });
 
 const tools = [
   start, update, finish, resume, status, setup, checks, cleanup, reports.daily, reports.weekly,
@@ -44,7 +46,8 @@ for (const tool of tools) {
       await log();
       // Newer tools return { text, data }; the older ones only text.
       const { text, data } = typeof result === "string" ? { text: result } : result;
-      return { content: [{ type: "text", text }], ...(data && { structuredContent: data }) };
+      const old = outdated();
+      return { content: [{ type: "text", text: old ? `${text}\n\n⚠️ ${old}` : text }], ...(data && { structuredContent: data }) };
     } catch (raw) {
       const e = isConnectionError(raw) ? dbError(raw) : raw;
       const code = e instanceof BotError ? e.code : "INTERNAL";
@@ -54,7 +57,7 @@ for (const tool of tools) {
   });
 }
 
-const stopWorker = startWorker();
+const stopWorker = startWorker([remindWaiting]);
 const stopClaims = keepClaims(session);
 let closing = false;
 async function shutdown() {

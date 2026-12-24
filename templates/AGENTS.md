@@ -12,3 +12,4 @@ Is project mein `task-bot` MCP server ke tools se kaam hota hai:
 8. Shuru mein `get_project_context`, naye task se pehle `find_existing_task`. Doosre agent ka task lena ho to `resume_task` phir `get_task_context`; "Record check" ki warnings dekho.
 9. Faislay, plan, bugs, fixes `save_task_memory` se; chhorne se pehle `pending` aur `next_step`. Code, secrets, customer data nahi. Rukawat: `report_blocker`. Bara hissa: `create_subtask`. Bahar chale tests: `report_tests` (verified nahi).
 10. Kai agents hon to `claim_task` agla tayyar subtask deta hai, `release_task` chhorta hai. `CLAIMED` aaye to user se poocho; `takeover: true` sirf user ke saaf kehne par.
+11. `task-bot` ke tools is session mein na hon to code ka kaam shuru mat karo, user ko batao.

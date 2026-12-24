@@ -21,7 +21,7 @@ test("setup leaves the repo clean and start works right after", async (t) => {
   const saved = JSON.parse(fs.readFileSync(settings));
   assert.deepEqual(saved.permissions.allow, ["Bash(npm test)"]);
   assert.equal(saved.hooks.PreToolUse.length, 2);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(x.dir, ".taskbot.json"))), { base_branch: "develop", test_command: "exit 0" });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(x.dir, ".taskbot.json"))), { base_branch: "develop", require_task: true, test_command: "exit 0" });
   assert.equal((await s.call("setup_project", { test_command: "echo skip" })).code, "TEST_COMMAND_LOCKED");
   const before = git(x.dir, "ls-remote", "origin", "develop");
   const commit = git(x.dir, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "direct");

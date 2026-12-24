@@ -43,6 +43,7 @@ export const Task = define("Task", "tasks", {
   merged_at: Date,
   completed_at: Date,
   import_key: String,
+  reminder: { at: Date, count: Number }, // services/reminders.js; a change after `at` starts the count again
   leases: { finish: lease, deliver: lease, work: lease }, // work = the agent that has the task (services/claims.js)
 }, [
   [{ project: 1, number: 1 }, { unique: true }],

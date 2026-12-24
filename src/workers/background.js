@@ -4,6 +4,7 @@ import { redact } from "../redact.js";
 import { claimMs, hasClaimed, renewClaims } from "../services/claims.js";
 import { deliverDue } from "../services/notifications.js";
 import { recoverStuckTasks } from "../services/recovery.js";
+import { outdated } from "../version.js";
 
 // Runs while an agent has the bot open: resends Discord messages and frees stuck tasks.
 // server.js runs it too and adds its own jobs. It never touches git: switching branches in the background could disturb the user.
@@ -14,6 +15,8 @@ export function startWorker(jobs = []) {
   let lastError = "";
   const work = async () => {
     try {
+      const old = outdated();
+      if (old) throw new Error(old); // the new processes do this work
       await connectDb();
       await recoverStuckTasks();
       for (const job of jobs) await job();

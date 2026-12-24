@@ -6,6 +6,7 @@ import { setting } from "../env.js";
 import { BotError } from "../errors.js";
 import { githubWebhook } from "../webhooks/github.js";
 import { eventQueue } from "../webhooks/queue.js";
+import { remindWaiting } from "../services/reminders.js";
 import { startWorker } from "../workers/background.js";
 import { createApp } from "./app.js";
 
@@ -27,7 +28,7 @@ export async function startServer({ host = setting("HOST") || "127.0.0.1", port 
   server.listen(wanted, host);
   await once(server, "listening");
   connectDb().catch((e) => console.error(`[task-bot] ${e.message}`)); // the worker and every webhook try again
-  const stopWorker = startWorker([queue.run]); // also picks up what an earlier run left behind
+  const stopWorker = startWorker([queue.run, remindWaiting]); // also picks up what an earlier run left behind
 
   return {
     url: `http://${host.includes(":") ? `[${host}]` : host}:${server.address().port}`,
