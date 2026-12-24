@@ -23,6 +23,9 @@ Is project mein har kaam Task Bot ke zariye hota hai. `task-bot` MCP server ke t
 
 15. `task-bot` ke tools is session mein na hon to code ka kaam **shuru mat karo**. User se kaho: VS Code window reload kar ke nayi chat khole. Tool ke jawab mein "Task Bot update ho chuka hai" aaye to bhi user ko yahi batao.
 
+16. User kahe "agla task uthao" to `next_task` chalao. Ek waqt mein ek: pehle mojooda task `finish_task` tak. Line khali ho to khud se kaam mat banao.
+17. UI badli ho aur tasveer lena mumkin ho to pehle aur baad ki tasveer `finish_task` ko `screenshots` mein do. Sirf demo data ke saath: asli customer ka naam, number ya raqam kabhi nahi.
+
 ## Commits
 
 - Chhote, focused commits; message mein batao kya aur kyun.

@@ -74,6 +74,16 @@ Phir browser mein `http://127.0.0.1:4781`. Band karne ke liye `Ctrl+C`.
 - Proxy ke peechhe sab log ek hi IP lagte hain, is liye 20 ki had sab ki milli juli hai.
 - Two-factor login nahi hai.
 
+## Phone se kholna
+
+[Tailscale](https://tailscale.com/download) aap ke apne devices ke beech private rasta banata hai. Dashboard internet par nahi khulta: sirf wo phone dekh sakta hai jo aap ke Tailscale account mein login ho, aur phir dashboard ka password bhi chahiye.
+
+1. PC aur phone dono par Tailscale install karein, **ek hi account** se login karein.
+2. task-bot folder mein `npm run phone`. Ye bata deta hai agar kuch baqi ho (e.g. HTTPS on karna).
+3. Dashboard dobara chalayein, phir phone par wo pata kholein jo command ne dikhaya.
+
+Band karna: `npm run phone -- --off`. PC par `http://127.0.0.1:4781` pehle ki tarah chalta rehta hai. Tailscale ka `funnel` istemal na karein: wo dashboard ko poore internet par khol deta hai.
+
 ## Demo data
 
 Dashboard dekhne ke liye khali, alag database mein nakli data (PowerShell):

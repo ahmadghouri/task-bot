@@ -7,6 +7,7 @@ AI agent (Claude Code / Codex / Cursor) ko task do → bot GitHub issue + branch
 | Tool | Kaam |
 |---|---|
 | `start_task` | Issue + checklist + labels, feature branch (`feat/12-title`), Discord ticket. Duplicate issue/branch khud rokta hai; same title ka open issue ho to usay reuse karta hai |
+| `next_task` | Dashboard par likhe tasks mein se agla uthao aur shuru karo |
 | `update_task` | Issue comment + Discord update, checklist tick, `status`: blocked / in_progress |
 | `run_task_checks` | Lint, typecheck, test, build chalata hai. Status nahi badalta, PR nahi banata |
 | `finish_task` | Merge conflict check, sab checks (fail → PR block), push + PR (`Closes #N`) + Discord |
@@ -112,17 +113,30 @@ Ek task par ek waqt mein ek agent: `start_task`, `resume_task` aur `claim_task` 
 
 Discord ka pehla card hamesha task ki taaza halat dikhata hai. Baqi updates usi ticket ke andar aate hain.
 
+## Rozana ka istemal
+
+1. **Kaam likhein:** dashboard → **New task**. GitHub issue aur Discord ticket ban jata hai, kaam line mein lag jata hai.
+2. **Kaam shuru karwayein:** project ki Claude chat mein kahein `agla task uthao` (tool `next_task`). Pehle high priority, phir purana. Claude khud baar baar uthaye to: `/loop 15m agla task uthao`. Wo chat khuli rehni chahiye, aur har naye kaam se pehle pichla PR ban chuka ho.
+3. **Merge karein:** mention aaye to PR dekh kar merge karein. Merge hamesha aap karte hain.
+
+- **GitHub ki khabar:** bot har 2 minute (`TASKBOT_POLL_SECONDS`) baad GitHub se poochta hai, is liye merge, band issue aur haath se bane PR khud pata chal jate hain. Webhook ya tunnel zaroori nahi.
+- **Subah ka khulasa:** 9 baje ke baad (`TASKBOT_SUMMARY_HOUR`, `off` = band) har channel mein ek message: aap ke zimme kya hai, kal kya merge hua, kya chal raha hai, line mein kya hai.
+- **Tasveerein:** UI badle to agent `finish_task` ko `screenshots` deta hai. Discord par hamesha jati hain. Private repo mein PR par bhi lagti hain (alag branch `task-bot-screenshots` mein, jo kabhi merge nahi hoti). Public repo mein PR par nahi, jab tak `.taskbot.json` mein `"public_screenshots": true` na ho: wahan har koi dekh sakta hai. Bot tasveer ke andar likha private data nahi pehchan sakta.
+- **Phone se dashboard:** `npm run phone`, tafseel [docs/DASHBOARD.md](docs/DASHBOARD.md).
+
+Ye sab tab chalta hai jab dashboard (`npm run dashboard`), `npm run server` ya koi Claude window khuli ho.
+
 ## Kab bulaye, kab yaad dilaye
 
 - **Mention:** dashboard → **Discord and settings** → **Call me in Discord** mein apni Discord user ID daalein (ya `.env` mein `DISCORD_MENTION_USER`). PR tayyar ho, tests fail hon, kaam ruk jaye ya task bhool jaye to aap ko mention aata hai; baqi messages bina awaz ke aate hain.
-- **Yaad dehani:** 12 ghante (`TASKBOT_REMIND_HOURS`, `0` = band) kisi task par kuch na ho to agla qadam likh kar message aata hai. Phir har 24 ghante baad, zyada se zyada 3 dafa, sirf subah 9 se raat 9 tak. Pehle GitHub dekha jata hai, is liye merge ho chuke kaam ki yaad dehani nahi aati. Sirf tab chalta hai jab koi Claude window ya `npm run server` khula ho.
+- **Yaad dehani:** 12 ghante (`TASKBOT_REMIND_HOURS`, `0` = band) kisi task par kuch na ho to agla qadam likh kar message aata hai. Phir har 24 ghante baad, zyada se zyada 3 dafa, sirf subah 9 se raat 9 tak. Pehle GitHub dekha jata hai, is liye merge ho chuke kaam ki yaad dehani nahi aati. Sirf tab chalta hai jab dashboard, `npm run server` ya koi Claude window khuli ho.
 
 ## Zaruri baatein
 
 - GitHub ka kaam `gh` CLI se hota hai: `gh auth login` hona chahiye
 - Repo mein `origin` remote set ho aur base branch us par maujood ho
 - MongoDB chal raha ho (default `127.0.0.1:27017`, database `taskbot`) ya `.env` mein `MONGO_URI`
-- PR merge ya review ka Discord update tab jata hai jab koi bot tool chale. Foran chahiye to webhooks lagayein (neeche)
+- PR merge ka Discord update chand minute mein jata hai. Foran chahiye to webhooks lagayein
 
 ## Code
 

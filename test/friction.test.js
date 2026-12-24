@@ -119,7 +119,11 @@ const quietTask = async (project, hours, more = {}) => {
   return (await Task.collection.insertOne(doc)).insertedId;
 };
 
+// switched off by the harness; servers started before this line keep that
+const switchOn = () => { for (const name of ["TASKBOT_POLL_SECONDS", "TASKBOT_REMIND_HOURS", "TASKBOT_SUMMARY_HOUR"]) delete process.env[name]; };
+
 test("reminders: once when a task goes quiet, then daily, three times at most, by day", async () => {
+  switchOn();
   await db();
   process.env.REPORT_TIMEZONE = "UTC";
   edit((d) => { d.issues = [1, 2, 3, 4].map((number) => ({ number, state: "OPEN" })); });

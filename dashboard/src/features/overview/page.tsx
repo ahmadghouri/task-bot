@@ -4,6 +4,7 @@ import { CircleHelpIcon } from "lucide-react"
 import { AsyncView, Page } from "@/components/page"
 import { Button } from "@/components/ui/button"
 import { useApi } from "@/hooks/use-api"
+import { NewTaskButton } from "@/features/tasks/new-task-dialog"
 import { useProject } from "@/hooks/use-project"
 
 import { Activity } from "./activity"
@@ -36,12 +37,15 @@ export function OverviewPage() {
         projectId ? (selected?.name ?? "Selected project") : "All projects"
       }
       actions={
-        !help && (
-          <Button variant="ghost" size="sm" onClick={() => showHelp(true)}>
-            <CircleHelpIcon data-icon="inline-start" />
-            How it works
-          </Button>
-        )
+        <>
+          {!help && (
+            <Button variant="ghost" onClick={() => showHelp(true)}>
+              <CircleHelpIcon data-icon="inline-start" />
+              How it works
+            </Button>
+          )}
+          <NewTaskButton onCreated={overview.reload} />
+        </>
       }
     >
       {help && <HowItWorks onClose={() => showHelp(false)} />}

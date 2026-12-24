@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 import { taskColumns } from "./columns"
+import { NewTaskButton } from "./new-task-dialog"
 import {
   KIND_OPTIONS,
   PRIORITY_OPTIONS,
@@ -24,7 +25,11 @@ export function TasksPage() {
     !isTab || Boolean(filters.priority || filters.kind)
   )
   return (
-    <Page title="Tasks" description="Everything you asked the agents to do.">
+    <Page
+      title="Tasks"
+      description="Everything you asked the agents to do."
+      actions={<NewTaskButton onCreated={state.reload} />}
+    >
       <Tabs
         value={isTab ? filters.status || "all" : ""}
         onValueChange={(tab) =>
@@ -99,7 +104,7 @@ export function TasksPage() {
             emptyText={
               filtered
                 ? "Change or reset the filters."
-                : "Tell your agent what to build or fix, and the task appears here."
+                : "Press New task, or tell your agent what to build or fix."
             }
           />
         )}

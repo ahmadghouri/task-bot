@@ -1,6 +1,9 @@
 // Says in one sentence what happens next with a task, and who has to act.
 export type NextStep = { who: "you" | "agent" | "nobody"; text: string }
 
+// What the user says to an agent; the next_task tool answers to it.
+export const NEXT_TASK_PHRASE = "agla task uthao"
+
 type Input = {
   status: string | null
   pr_url?: string | null
@@ -33,7 +36,9 @@ export function nextStep({ status, pr_url, review, reason }: Input): NextStep {
     case "planning":
       return agent("The agent is getting started.")
     case "backlog":
-      return nobody("Not started yet.")
+      return nobody(
+        `Waiting in line. To start it, open Claude in the project and say: ${NEXT_TASK_PHRASE}`
+      )
     case "merged":
       return nobody("Merged. The issue is still open.")
     case "completed":

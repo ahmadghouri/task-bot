@@ -11,6 +11,7 @@ const DEFAULTS = { ...FILTERS, sort: "recent", page: "1", pageSize: "20" }
 export const TABS = [
   { value: "all", label: "All" },
   { value: "needs_you", label: "Need you" },
+  { value: "backlog", label: "Waiting" },
   { value: "working", label: "Agents working" },
   { value: "done", label: "Done" },
 ]

@@ -27,7 +27,7 @@ export type Look = {
 type Looks = Record<string, Look>
 
 export const STATUS: Looks = {
-  backlog: { label: "Backlog", variant: "outline", icon: CircleDashedIcon },
+  backlog: { label: "Waiting", variant: "outline", icon: CircleDashedIcon },
   planning: { label: "Planning", variant: "outline", icon: ListTodoIcon },
   in_progress: {
     label: "In progress",

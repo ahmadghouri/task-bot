@@ -10,7 +10,7 @@ function check(route) {
   if (!route || typeof route !== "object") fail("is not an object");
   const unknown = Object.keys(route).find((k) => !FIELDS.includes(k));
   if (unknown) fail(`unknown field '${unknown}'`);
-  if (route.method !== "GET" && route.method !== "PATCH") fail("method must be GET or PATCH");
+  if (!["GET", "POST", "PATCH"].includes(route.method)) fail("method must be GET, POST or PATCH");
   if (!/^\/api(\/[a-z0-9-]+|\/:[a-zA-Z]+)+$/.test(route.path ?? "")) fail("bad path");
   if (OWN.includes(route.path)) fail("this path belongs to the server");
   if (!isRole(route.role)) fail("role is missing or unknown");

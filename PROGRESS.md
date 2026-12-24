@@ -164,6 +164,17 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - v2.10.1: bot ke bahar banaya aur merge kiya PR bhi pehchana jata hai. Warna yaad dehani se pehle ki GitHub check task ko "cancelled" likh deti
 - **Verify nahi hua:** asli Discord par mention aur bina awaz ke message
 
+### v2.11 — Rozana ka flow
+- **Dashboard se naya task:** "New task" form, GitHub issue aur Discord ticket ke saath, kaam line mein
+- **Agent khud uthaye:** naya tool `next_task` ("agla task uthao"). Alag runner ke bajaye user ki apni khuli Claude chat, is liye guards aur PR ka tareeqa wahi
+- **Merge ki khabar bina tunnel:** har 2 minute GitHub se poochna. Haath se bana PR aur band issue bhi
+- **Subah ka khulasa** har Discord channel mein
+- **Screenshots:** Discord par, aur private repo ho to PR mein
+- **Phone se dashboard:** `npm run phone` (Tailscale)
+- Dashboard ka process bhi ab ye background kaam karta hai
+- Tests: poora suite 508 mein se 505 pass, nakli GitHub/Discord par. 1 fail test ke setup ki wajah se tha (do tests ka saanjha database), theek kiya. 2 waqt par tike purane tests the, alag se 3 dafa chalaye, har dafa pass. "New task" form farzi data par desktop aur phone par dekha
+- **Verify nahi hua:** asli GitHub par tasveer ka PR mein nazar aana, asli Discord par tasveer aur khulasa, asli Tailscale aur phone
+
 ### Baqi kaam (pending)
 - [x] Asli test, alag private repo aur asli Discord webhook par: setup, issue, branch, checklist update, checks (2/2 pass), PR. Bot ne Discord par har qadam "done" bataya
 - [ ] Asli test baqi: merge ke baad ki haalat, GitHub webhooks, Discord bot, do agents ka handover, runner

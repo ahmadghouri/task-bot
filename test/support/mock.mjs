@@ -19,8 +19,17 @@ async function fakeGh(a, { cwd } = {}) {
   if (!cwd && !a.includes("--repo")) fail("not a git repository");
   const issue = d.issues.find((i) => String(i.number) === a[2]);
   const pr = d.prs.find((p) => p.url === a[2]);
+  if (a[0] === "api") {
+    const [method, url] = [opt("--method"), a[3]];
+    const input = a.includes("--input") ? JSON.parse(fs.readFileSync(opt("--input"), "utf8")) : null;
+    (d.api ||= []).push({ method, url, input });
+    write(d);
+    if (method === "GET" && !d.api.some((c) => c.url.endsWith("/git/refs"))) fail("gh: Not Found (HTTP 404)");
+    return JSON.stringify({ sha: "abc" });
+  }
   switch (cmd) {
-    case "repo view": return a.includes("name") ? "demo" : d.base;
+    case "repo view": if (a.includes("nameWithOwner,visibility")) return JSON.stringify({ nameWithOwner: "x/demo", visibility: d.visibility || "PRIVATE" });
+      return a.includes("name") ? "demo" : d.base;
     case "label create": return "";
     case "issue list": return JSON.stringify(d.issues.filter((i) => i.state === "OPEN" || opt("--state") === "all"));
     case "issue create": {
@@ -63,7 +72,9 @@ syncBuiltinESMExports();
 // Discord. Set discord.status to break everything, discord.gone when the ticket message was deleted.
 globalThis.fetch = async (url, o) => {
   const d = read();
-  const b = JSON.parse(o.body);
+  const form = o.body instanceof FormData ? o.body : null;
+  const b = JSON.parse(form ? form.get("payload_json") : o.body);
+  if (form) b.files = [...form.entries()].filter(([k]) => k.startsWith("files")).map(([, f]) => [f.name, f.size]);
   const thread = new URL(url).searchParams.get("thread_id");
   if (d.discord.status) return Response.json({}, { status: d.discord.status });
   if (o.method === "PATCH") {

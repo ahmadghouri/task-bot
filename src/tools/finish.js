@@ -11,6 +11,7 @@ import { runChecks } from "../quality/run.js";
 import { redact } from "../redact.js";
 import { assertClean, CONFIG_FILE, projectConfig } from "../repo.js";
 import { findById } from "../repositories/tasks.js";
+import { forPullRequest, MAX_SHOTS, readShots } from "../screenshots.js";
 import { claimTask, releaseTask } from "../services/claims.js";
 import { deliver } from "../services/notifications.js";
 import { runOnce } from "../services/operations.js";
@@ -28,6 +29,10 @@ export const config = {
     test_command: z.string().optional()
       .describe(`Sirf tab chalta hai jab ${CONFIG_FILE} mein test check na ho. Ye gate pass nahi karta: PR draft hi rehta hai.`),
     draft: z.boolean().default(false).describe("True ho to draft PR banega"),
+    screenshots: z.array(z.object({
+      file: z.string().min(1).describe("PNG, JPG ya WebP ka path (project ya temp folder mein)"),
+      caption: z.string().trim().min(1).max(120).describe("e.g. 'Pehle: cart page' / 'Baad mein: cart page'"),
+    })).max(MAX_SHOTS).default([]).describe("UI badli ho to pehle aur baad ki tasveerein. Sirf farzi/demo data wali: asli customer ka naam, number ya raqam nazar na aaye"),
   },
 };
 
@@ -84,19 +89,20 @@ async function publishPr(root, task, { body, draft, note }) {
   return existing.url;
 }
 
-export async function handler({ project_dir, test_command, draft, ...input }, meta) {
+export async function handler({ project_dir, test_command, draft, screenshots, ...input }, meta) {
   const { repo, task } = await openTask(project_dir, meta);
   return withLease(Task, task._id, "finish", {}, async () =>
-    finish(repo, await findById(task._id), { summary: redact(input.summary), draft, agentCommand: test_command, meta }));
+    finish(repo, await findById(task._id), { summary: redact(input.summary), draft, agentCommand: test_command, screenshots, meta }));
 }
 
-async function finish(repo, task, { summary, draft, agentCommand, meta }) {
+async function finish(repo, task, { summary, draft, agentCommand, screenshots, meta }) {
   const { root } = repo;
   if (!task.active || task.status === "planning") throw new BotError("TASK_NOT_OPEN", `Task TB-${task.number} '${task.status}' hai, finish nahi ho sakta.`);
   if (task.status === "blocked") throw new BotError("TASK_BLOCKED", "Task blocked hai. Rukawat khatam ho to pehle update_task status: in_progress ke saath chalao.");
   // Work that is already done is not stopped by the agent limit.
   await claimTask(task._id, meta.session, { limit: Infinity, client: meta.client });
   await assertClean(repo, name);
+  const shots = readShots(screenshots, root);
 
   await git(root, "fetch", "origin", `+refs/heads/${task.base}:refs/remotes/origin/${task.base}`);
   const ahead = await git(root, "rev-list", "--count", `origin/${task.base}..HEAD`);
@@ -106,7 +112,8 @@ async function finish(repo, task, { summary, draft, agentCommand, meta }) {
   if (conflicts.length)
     throw new BotError("MERGE_CONFLICT", `origin/${task.base} ke saath conflict hai, PR nahi banaya:\n${conflicts.map((f) => `- ${f}`).join("\n")}\n\nIs branch mein "git merge origin/${task.base}" chalao, conflicts hal karke commit karo, phir finish_task dobara.`);
 
-  const quality = qualityConfig(projectConfig(repo));
+  const settings = projectConfig(repo);
+  const quality = qualityConfig(settings);
   let current = Object.keys(quality.checks).length || agentCommand ? await transition(task, "testing") : task;
   try {
     const checked = await runChecks(root, current, quality, { agentCommand });
@@ -117,10 +124,12 @@ async function finish(repo, task, { summary, draft, agentCommand, meta }) {
 
     const asDraft = draft || !checked.ready;
     const duration = humanDuration(Date.now() - task.started_at);
+    const pictures = await forPullRequest(root, task, shots, { allowPublic: settings.public_screenshots === true });
+    const extra = pictures.markdown ? `\n\n${pictures.markdown}` : "";
     const url = await publishPr(root, task, {
       draft: asDraft,
-      note: `${summary}\n\n${tests}`,
-      body: `Closes #${task.issue}\n\n## Summary\n${summary}\n\n## Tests\n${tests}\n\n${await changesSection(root, task.base)}⏱️ Duration: ${duration}`,
+      note: `${summary}\n\n${tests}${extra}`,
+      body: `Closes #${task.issue}\n\n## Summary\n${summary}\n\n## Tests\n${tests}${extra}\n\n${await changesSection(root, task.base)}⏱️ Duration: ${duration}`,
     });
 
     const head = (await git(root, "rev-parse", "HEAD")).out;
@@ -132,6 +141,7 @@ async function finish(repo, task, { summary, draft, agentCommand, meta }) {
       note: `PR ${url}${asDraft ? " (draft)" : ""}${allowedFailures && `. ${allowedFailures}`}`,
       notify: {
         mention: !asDraft,
+        ...(shots.length && { files: shots.map(({ path, name }) => ({ path, name })) }),
         embed: {
           title: asDraft ? `📝 Task #${task.issue} — Draft PR` : `✅ Task #${task.issue} — Review ready`,
           description: summary.slice(0, 800),
@@ -154,6 +164,7 @@ async function finish(repo, task, { summary, draft, agentCommand, meta }) {
       `- PR: ${url}`,
       `- Duration: ${duration}`,
       `- Discord: ${discord}`,
+      ...(pictures.note ? [`- Note: ${pictures.note}`] : []),
       `\nChecks:\n${tests}`,
       checked.ready ? "\nAb user PR review kar ke merge karega." : `\nUser ${CONFIG_FILE} mein checks.test set kare, phir finish_task dobara chalao: tests pass hue to PR ready ho jayega.`,
     ].join("\n");

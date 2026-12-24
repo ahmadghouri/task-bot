@@ -100,7 +100,7 @@ async function whileActive(task, issue, pr, url, where) {
       note = (note ? note + ". " : "") + (working ? "Issue band hua, PR abhi baqi hai" : "Issue band hua");
       notify = working
         ? notice(task, "⚠️", "Issue band ho gaya", "PR abhi merge nahi hua, is liye task chalta rahega. Kaam nahi chahiye to PR band karein.")
-        : notice(task, "⚫", "Cancelled", `Issue GitHub par band kar diya gaya. Kaam jari rakhna ho to agent se kahein: resume_task, branch \`${task.branch}\`, reopen: true.`);
+        : notice(task, "⚫", "Cancelled", task.branch ? `Issue GitHub par band kar diya gaya. Kaam jari rakhna ho to agent se kahein: resume_task, branch \`${task.branch}\`, reopen: true.` : "Issue GitHub par band kar diya gaya. Kaam shuru nahi hua tha.");
       if (!working) to = "cancelled";
     }
   }

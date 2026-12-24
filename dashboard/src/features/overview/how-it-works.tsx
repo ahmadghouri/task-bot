@@ -18,7 +18,7 @@ const STEPS = [
   {
     icon: MessageSquareIcon,
     title: "1. You ask",
-    text: "Tell your agent what to build or fix.",
+    text: "Press New task here, or tell your agent directly.",
   },
   {
     icon: BotIcon,

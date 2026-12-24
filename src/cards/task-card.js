@@ -40,6 +40,9 @@ function duration(task) {
   return `shuru <t:${Math.floor(task.started_at / 1000)}:R>`; // Discord keeps this up to date
 }
 
+// The card itself is built when the message is sent.
+export const ticket = (task, content = "New development task") => ({ card: true, content, threadName: `#${task.issue} ${task.title}` });
+
 const tests = (t) => t.tests_summary || (t.tests_verified ? "✅ passed" : "Abhi nahi chale");
 
 export function taskCard(task, projectName) {
@@ -57,7 +60,7 @@ export function taskCard(task, projectName) {
       field("Type", KINDS[task.kind].display),
       field("Status", status),
       field("Duration", duration(task)),
-      field("Branch", "`" + task.branch + "`", false),
+      field("Branch", task.branch ? "`" + task.branch + "`" : "Kaam shuru hone par banegi", false),
       ...(todo ? [field("Acceptance criteria", todo, false)] : []),
       field("Tests", tests(task), false),
       field("Pull Request", task.pr_url ? task.pr_url + (task.pr_draft ? " (draft)" : "") : "Abhi nahi bana", false),

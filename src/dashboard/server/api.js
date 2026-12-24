@@ -43,7 +43,7 @@ export function createApi({ routes, login: limits }) {
   async function callRoute(req, ctx, url, { origin, token }) {
     const found = match(req.method, url.pathname);
     if (!found) throw new HttpError(404, "NOT_FOUND", "Yeh pata maujood nahi.");
-    if (found.otherMethod) throw notAllowed("GET, PATCH");
+    if (found.otherMethod) throw notAllowed("GET, POST, PATCH");
     const { route, params } = found;
     const changes = route.method !== "GET";
     ctx.action = `${route.method} ${route.path}`;

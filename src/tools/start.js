@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ticket } from "../cards/task-card.js";
 import { withLease } from "../db/lease.js";
 import { KIND_NAMES, KINDS } from "../domain/kinds.js";
 import { BotError } from "../errors.js";
@@ -50,13 +51,17 @@ const isRunning = (t) => new BotError("DUPLICATE_TASK", `Ye task pehle se chal r
 async function claim({ repo, project }, fields, links) {
   const { root } = repo;
   const earlier = await findActiveByTitle(project._id, titleKey(fields.title));
-  if (earlier && earlier.status !== "planning") throw isRunning(earlier);
+  if (earlier && !["planning", "backlog"].includes(earlier.status)) throw isRunning(earlier);
 
   // Everything that can fail is checked before the issue is created.
   const base = await baseBranch(repo);
   const fetched = await git(root, "fetch", "origin", `+refs/heads/${base}:refs/remotes/origin/${base}`);
   if (!fetched.ok) throw new BotError("BASE_FETCH_FAILED", `origin/${base} fetch nahi hui, is liye issue nahi banaya:\n${fetched.out}`);
-  if (earlier) return { task: links ? await adopt(earlier, links) : earlier, base };
+  if (earlier) {
+    // Written on the dashboard: this agent takes it over with what the user wrote there.
+    const mine = earlier.status === "backlog" ? await record(earlier, { set: { agent: fields.agent, client: fields.client, worktree: root }, note: "Agent ne line se uthaya" }) : earlier;
+    return { task: links ? await adopt(mine, links) : mine, base };
+  }
 
   const found = await findOpenIssue(root, fields.title);
   if (found) {
@@ -70,9 +75,9 @@ async function claim({ repo, project }, fields, links) {
 
 async function linkIssue(repo, task, base, found, separate) {
   const { root } = repo;
-  if (task.issue) return { task, reused: true };
-  let reused = Boolean(found);
-  const issue = await runOnce({
+  if (task.issue && task.branch) return { task, reused: true };
+  let reused = Boolean(found || task.issue);
+  const issue = task.issue ? { number: task.issue, url: task.issue_url } : await runOnce({
     key: `issue_create:${task._id}`,
     type: "issue_create",
     task,
@@ -104,8 +109,8 @@ async function checkout(repo, { issue, branch, base }, separate) {
   return root;
 }
 
-// The card itself is built when the message is sent.
-const ticket = (task) => ({ card: true, content: "New development task", threadName: `#${task.issue} ${task.title}` });
+// A task from the dashboard has its ticket already.
+const announce = (task) => (task.discord?.message_id ? { embed: { title: `🚀 Task #${task.issue} — Kaam shuru`, description: `${task.agent}, branch \`${task.branch}\``, color: 0xe67e22 } } : ticket(task));
 
 // checkLinks: create_subtask uses it to check and return the parent and dependencies, inside the lease.
 export async function handler(input, meta, checkLinks) {
@@ -142,7 +147,7 @@ export async function handler(input, meta, checkLinks) {
     const edited = old.ok && (await editIssueBody(root, task.issue, mergeIssueBody(old.out, task)));
     if (!edited?.ok) notes.push("issue mein branch ka naam nahi likha ja saka");
 
-    await transition(task, "in_progress", { set: { started_at: new Date(), worktree: place }, notify: ticket(task) });
+    await transition(task, "in_progress", { set: { started_at: new Date(), worktree: place }, notify: announce(task) });
     const discord = await deliver(task._id, { force: true, wait: 10_000 });
 
     return [

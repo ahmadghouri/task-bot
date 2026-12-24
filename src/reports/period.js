@@ -27,6 +27,9 @@ export function dateIn(zone, instant) {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
+// 0 to 23, as on a clock in the zone
+export const hourIn = (zone, instant) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", hourCycle: "h23" }).format(instant));
+
 export function addDays(date, days) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 }

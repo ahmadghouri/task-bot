@@ -6,10 +6,11 @@ import { BotError } from "./src/errors.js";
 import { redact } from "./src/redact.js";
 import { endSession, logCall, session } from "./src/services/activity.js";
 import { releaseAll } from "./src/services/claims.js";
-import { remindWaiting } from "./src/services/reminders.js";
 import { outdated, VERSION } from "./src/version.js";
 import { keepClaims, startWorker } from "./src/workers/background.js";
+import { JOBS } from "./src/workers/jobs.js";
 import * as start from "./src/tools/start.js";
+import * as next from "./src/tools/next.js";
 import * as update from "./src/tools/update.js";
 import * as finish from "./src/tools/finish.js";
 import * as resume from "./src/tools/resume.js";
@@ -31,7 +32,7 @@ import * as runs from "./src/tools/runs.js";
 const server = new McpServer({ name: "task-bot", version: VERSION });
 
 const tools = [
-  start, update, finish, resume, status, setup, checks, cleanup, reports.daily, reports.weekly,
+  start, next, update, finish, resume, status, setup, checks, cleanup, reports.daily, reports.weekly,
   projectContext, find, taskContext, memory, subtask, blocker, reportTests,
   claims.claim, claims.release, runs.request, runs.status, runs.stop,
 ];
@@ -57,7 +58,7 @@ for (const tool of tools) {
   });
 }
 
-const stopWorker = startWorker([remindWaiting]);
+const stopWorker = startWorker(JOBS);
 const stopClaims = keepClaims(session);
 let closing = false;
 async function shutdown() {

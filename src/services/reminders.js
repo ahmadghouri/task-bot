@@ -5,10 +5,11 @@ import { setting } from "../env.js";
 import { prOfBranch } from "../github.js";
 import { NotificationJob, Project, Task } from "../models/index.js";
 import { redact } from "../redact.js";
-import { reportZone } from "../reports/period.js";
+import { hourIn, reportZone } from "../reports/period.js";
 import { findById } from "../repositories/tasks.js";
 import { humanDuration } from "../util.js";
 import { refreshTask } from "./refresh.js";
+import { whereOf } from "./where.js";
 
 const HOUR = 60 * 60_000;
 const AGAIN = 24 * HOUR;
@@ -23,7 +24,7 @@ const quietMs = () => {
 };
 
 const isDaytime = (now) => {
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: reportZone(), hour: "2-digit", hourCycle: "h23" }).format(now));
+  const hour = hourIn(reportZone(), now);
   return hour >= DAY.from && hour < DAY.to;
 };
 
@@ -78,7 +79,7 @@ export async function queueReminders(now = new Date()) {
       const project = await Project.findById(old.project).select("name key").lean();
       if (!project || !webhookOf(project.name)) continue;
       // It may have been merged or closed on GitHub meanwhile; that is then announced instead.
-      const where = project.key.startsWith("local:") ? { cwd: old.worktree } : { repo: project.key };
+      const where = whereOf(project, old);
       // A PR opened without the bot: its merge closes the issue, which alone would look like a cancelled task.
       const prUrl = old.pr_url || !old.branch ? undefined : await prOfBranch(old.branch, where);
       await refreshTask(old._id, { ...where, prUrl, checkIssue: true });
@@ -94,5 +95,5 @@ let last = 0;
 export async function remindWaiting() {
   if (Date.now() - last < LOOK_EVERY) return;
   last = Date.now();
-  await queueReminders().catch((e) => console.error(`[task-bot] reminders: ${redact(e.message)}`)); // must not hold up the worker
+  await queueReminders();
 }

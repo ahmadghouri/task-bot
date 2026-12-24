@@ -1,4 +1,5 @@
 // Talks to the Discord webhook. Queueing and retries live in services/notifications.js.
+import fs from "node:fs";
 import { setting, settingNames } from "./env.js";
 import { BotError } from "./errors.js";
 import { sleep } from "./util.js";
@@ -42,25 +43,37 @@ const webhook = (hook, path, query) => {
   return url;
 };
 
+// Pictures that are gone by now are left out: the message matters more.
+function withFiles(json, files) {
+  const form = new FormData();
+  form.set("payload_json", json);
+  for (const [i, { path, name }] of files.entries()) {
+    try {
+      form.set(`files[${i}]`, new Blob([fs.readFileSync(path)]), name);
+    } catch {}
+  }
+  return form;
+}
+
 // -> { ok, status, json } or null when Discord cannot be reached
-async function request(method, url, body) {
+async function request(method, url, body, files) {
+  const json = JSON.stringify({ allowed_mentions: { parse: [] }, ...body });
   for (let attempt = 0; attempt < 3; attempt++) {
-    let res, json;
+    let res, answer;
     try {
       res = await fetch(url, {
         method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ allowed_mentions: { parse: [] }, ...body }),
-        signal: AbortSignal.timeout(10_000),
+        ...(files?.length ? { body: withFiles(json, files) } : { headers: { "Content-Type": "application/json" }, body: json }),
+        signal: AbortSignal.timeout(files?.length ? 60_000 : 10_000),
       });
-      json = await res.json().catch(() => ({}));
+      answer = await res.json().catch(() => ({}));
     } catch {
       await sleep(400 * (attempt + 1));
       continue;
     }
-    if (res.status === 429) await sleep(Math.min((json.retry_after || 1) * 1000, 10_000));
+    if (res.status === 429) await sleep(Math.min((answer.retry_after || 1) * 1000, 10_000));
     else if (res.status >= 500) await sleep(400 * (attempt + 1));
-    else return { ok: res.ok, status: res.status, json };
+    else return { ok: res.ok, status: res.status, json: answer };
   }
   return null;
 }
@@ -68,7 +81,7 @@ async function request(method, url, body) {
 const unreachable = { retryLater: true, note: "Discord tak pohanch nahi hui" };
 
 // -> { discord } sent | { note } rejected for good | { retryLater, note }
-export async function send(hook, task, { content, embed, threadName, mention }) {
+export async function send(hook, task, { content, embed, threadName, mention, files }) {
   const user = mentionUser();
   const text = [mention && user && `<@${user}>`, content].filter(Boolean).join(" ");
   const threadId = task.discord?.thread_id;
@@ -79,12 +92,16 @@ export async function send(hook, task, { content, embed, threadName, mention }) 
     ...(user && (mention ? { allowed_mentions: { parse: [], users: [user] } } : { flags: SILENT })),
     ...(embed && { embeds: [embed] }),
     ...(!threadId && !plain && { thread_name: (threadName || `#${task.issue} ${task.title}`).slice(0, 95) }),
-  });
+  }, files);
 
   let r = await post();
   // Text channel or forum? Discord tells us; switch once and send again.
   if (r && !r.ok && !threadId && r.json.code === (plain ? FORUM_NEEDS_THREAD : NOT_A_FORUM)) {
     plain = !plain;
+    r = await post();
+  }
+  if (files?.length && [400, 413].includes(r?.status)) { // perhaps only the pictures were refused
+    files = undefined;
     r = await post();
   }
   if (!r) return unreachable;

@@ -13,3 +13,4 @@ Is project mein `task-bot` MCP server ke tools se kaam hota hai:
 9. Faislay, plan, bugs, fixes `save_task_memory` se; chhorne se pehle `pending` aur `next_step`. Code, secrets, customer data nahi. Rukawat: `report_blocker`. Bara hissa: `create_subtask`. Bahar chale tests: `report_tests` (verified nahi).
 10. Kai agents hon to `claim_task` agla tayyar subtask deta hai, `release_task` chhorta hai. `CLAIMED` aaye to user se poocho; `takeover: true` sirf user ke saaf kehne par.
 11. `task-bot` ke tools is session mein na hon to code ka kaam shuru mat karo, user ko batao.
+12. "agla task uthao" par `next_task`. UI badle to `finish_task` ko `screenshots` do, sirf demo data wali.
