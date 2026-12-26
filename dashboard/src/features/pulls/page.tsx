@@ -2,7 +2,9 @@ import { useMemo } from "react"
 import { FilterBar, SearchFilter, SelectFilter } from "@/components/filters"
 import { Page } from "@/components/page"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { LivePreviews } from "@/features/previews/live-previews"
 import { useProject } from "@/hooks/use-project"
+import { hasRole, useSession } from "@/hooks/use-session"
 import { useUrlState } from "@/hooks/use-url-state"
 import { issueColumns, pullRequestColumns } from "./columns"
 import { DEFAULTS, DRAFT_OPTIONS, hasFilters, NO_FILTERS, STATE_OPTIONS, tabOf, toParams } from "./filters"
@@ -14,7 +16,8 @@ export function PullsPage() {
   const tab = tabOf(filters.tab)
   const filtered = hasFilters(filters)
   const showProject = !projectId
-  const pullColumns = useMemo(() => pullRequestColumns(showProject), [showProject])
+  const isOwner = hasRole(useSession().user, "owner") // only the owner may start a preview
+  const pullColumns = useMemo(() => pullRequestColumns(showProject, isOwner), [showProject, isOwner])
   const issuesColumns = useMemo(() => issueColumns(showProject), [showProject])
 
   const table = {
@@ -37,13 +40,15 @@ export function PullsPage() {
           {tab === "pull-requests" && <SelectFilter label="Draft" value={filters.draft} options={DRAFT_OPTIONS} onChange={(draft) => setFilters({ draft })} />}
         </FilterBar>
         <TabsContent value="pull-requests">
-          <RecordedTable
-            {...table}
-            path="/api/pull-requests"
-            columns={pullColumns}
-            emptyTitle={filtered ? "No matching pull requests" : "No pull requests recorded"}
-            emptyText={filtered ? "Change or reset the filters." : "A pull request appears here once Task Bot has recorded it on a task."}
-          />
+          <LivePreviews enabled={isOwner}>
+            <RecordedTable
+              {...table}
+              path="/api/pull-requests"
+              columns={pullColumns}
+              emptyTitle={filtered ? "No matching pull requests" : "No pull requests recorded"}
+              emptyText={filtered ? "Change or reset the filters." : "A pull request appears here once Task Bot has recorded it on a task."}
+            />
+          </LivePreviews>
         </TabsContent>
         <TabsContent value="issues">
           <RecordedTable
