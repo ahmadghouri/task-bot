@@ -75,6 +75,12 @@ export const CHECK: Looks = {
   unknown: { label: "Unknown", variant: "outline", icon: CircleHelpIcon },
 }
 
+export const INCIDENT: Looks = {
+  open: { label: "Open", variant: "destructive", icon: CircleDotIcon },
+  resolved: { label: "Resolved", variant: "secondary", icon: CircleCheckIcon },
+  ignored: { label: "Ignored", variant: "outline", icon: BanIcon },
+}
+
 export const KIND: Record<string, string> = {
   feat: "Feature",
   fix: "Bug fix",

@@ -3,6 +3,7 @@ import * as React from "react"
 import {
   ActivityIcon,
   BotIcon,
+  BugIcon,
   ChartColumnIcon,
   FileTextIcon,
   FlaskConicalIcon,
@@ -61,6 +62,22 @@ export const PAGES: AppPage[] = [
     group: "Main",
     icon: SquareKanbanIcon,
     component: page(() => import("@/features/board/page"), "BoardPage"),
+  },
+  {
+    path: "/incidents",
+    title: "Incidents",
+    group: "Main",
+    icon: BugIcon,
+    component: page(() => import("@/features/incidents/page"), "IncidentsPage"),
+  },
+  {
+    path: "/incidents/:id",
+    title: "Incident",
+    icon: BugIcon,
+    component: page(
+      () => import("@/features/incidents/incident-page"),
+      "IncidentPage"
+    ),
   },
   {
     path: "/projects",

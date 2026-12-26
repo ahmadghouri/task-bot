@@ -11,6 +11,7 @@ import { EMPTY } from "@/lib/format"
 import {
   CHECK,
   CI,
+  INCIDENT,
   lookOf,
   PRIORITY,
   REVIEW,
@@ -54,6 +55,9 @@ export const CiBadge = ({ state }: { state: Value }) => (
 )
 export const CheckBadge = ({ result }: { result: Value }) => (
   <LookBadge looks={CHECK} value={result || "unknown"} />
+)
+export const IncidentBadge = ({ state }: { state: Value }) => (
+  <LookBadge looks={INCIDENT} value={state} />
 )
 
 // The reason is a tooltip that also opens with the keyboard.

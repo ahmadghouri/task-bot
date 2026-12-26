@@ -38,6 +38,7 @@ const ACTIONS: Record<string, string> = {
 const GROUPS: Option[] = [
   { value: "discord:/", label: "Discord commands" },
   { value: "dashboard:user.", label: "User account changes" },
+  { value: "dashboard:incident.", label: "Incident changes" },
   { value: "dashboard:GET", label: "Refused dashboard views" },
   { value: "dashboard:PATCH", label: "Refused dashboard changes" },
 ]

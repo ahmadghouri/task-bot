@@ -50,7 +50,8 @@ async function handle(ev) {
   if (task) await deliver(task._id);
 }
 
-export function eventQueue() {
+// Works through stored items. claim() -> the next one or null; handle() must not throw for a single bad item.
+export function workQueue(name, claim, handle) {
   let stopped = false;
   let running;
   let again = false;
@@ -65,7 +66,7 @@ export function eventQueue() {
     run() {
       again = true;
       return (running ||= drain()
-        .catch((e) => console.error(`[task-bot] webhook queue: ${redact(e.message)}`))
+        .catch((e) => console.error(`[task-bot] ${name}: ${redact(e.message)}`))
         .finally(() => { running = undefined; }));
     },
     async stop() {
@@ -74,3 +75,5 @@ export function eventQueue() {
     },
   };
 }
+
+export const eventQueue = () => workQueue("webhook queue", claim, handle);
