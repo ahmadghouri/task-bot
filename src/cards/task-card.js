@@ -4,7 +4,7 @@ import { clean, escapeMd } from "../reports/text.js";
 import { humanDuration } from "../util.js";
 
 // A change to one of these updates the card.
-export const CARD_FIELDS = ["status", "agent", "branch", "checklist", "checklist_done", "tests_summary", "tests_verified", "pr_url", "pr_draft", "review", "ci", "team"];
+export const CARD_FIELDS = ["status", "agent", "branch", "checklist", "checklist_done", "tests_summary", "tests_verified", "pr_url", "pr_draft", "review", "ci", "team", "preview"];
 
 const STATUS = {
   backlog: ["⚪ Backlog", 0x95a5a6],
@@ -81,6 +81,7 @@ export function taskCard(task, projectName) {
       ...(REVIEW[task.review] ? [field("Code review", REVIEW[task.review])] : []),
       ...(task.team ? [field("Agent review", agentReview(task.team))] : []),
       ...(task.ci ? ciFields(task.ci) : []),
+      ...(task.preview ? [field("Preview", `🟢 ${task.preview.url || "Chal raha hai, sirf task-bot wale PC par"} (${task.preview.sha?.slice(0, 7)})`, false)] : []),
       field("Issue", task.issue_url || `#${task.issue}`, false),
     ],
   };

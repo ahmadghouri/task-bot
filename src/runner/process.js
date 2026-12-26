@@ -15,7 +15,7 @@ const quiet = (file, args, timeout) =>
   new Promise((resolve) => execFile(file, args, { windowsHide: true, timeout, maxBuffer: 20 * 1024 * 1024, env: agentEnvironment() }, (error, stdout) => resolve({ ok: !error, stdout })));
 
 // Windows processes as [{ pid, parent, file, created }], or null when Windows did not answer.
-async function processes(filter) {
+export async function processes(filter) {
   const script = `$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; ConvertTo-Json -Compress @(Get-CimInstance Win32_Process ${filter ? `-Filter '${filter}'` : ""} | ForEach-Object { @{ pid=$_.ProcessId; parent=$_.ParentProcessId; file=$_.ExecutablePath; created=$(if ($_.CreationDate) { $_.CreationDate.ToUniversalTime().ToString('o') }) } })`;
   const r = await quiet(system32("WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", script], 60_000);
   if (!r.ok) return null;
@@ -26,7 +26,7 @@ async function processes(filter) {
   }
 }
 
-function alive(pid) {
+export function alive(pid) {
   try {
     process.kill(pid, 0);
     return true;

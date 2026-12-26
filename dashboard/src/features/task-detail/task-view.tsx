@@ -7,6 +7,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { PreviewCard } from "@/features/previews/preview-card"
 
 import { CiCard } from "./ci-card"
 import { ChecklistCard, DescriptionCard } from "./content-cards"
@@ -31,6 +32,7 @@ export function TaskView({ task }: { task: TaskDetail }) {
       <Problems task={task} />
       <MainFacts task={task} />
       <CiCard task={task} />
+      <PreviewCard taskId={task.id} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <DescriptionCard task={task} />
         <ChecklistCard task={task} />

@@ -43,6 +43,7 @@ export const Task = define("Task", "tasks", {
   review: { type: String, enum: ["none", "approved", "changes_requested"] },
   ci: { type: ciResult },
   team: teamSummary, // services/team.js
+  preview: { type: new Schema({ state: { type: String, enum: ["running"], required: true }, sha: String, url: String }, { _id: false }) }, // only while one runs; url only when other devices can open it
   tests_verified: Boolean,
   tests_summary: { type: String, maxlength: 1024 }, // one line per check, never command output
   reopened: { type: Number, default: 0 },

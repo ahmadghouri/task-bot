@@ -42,6 +42,7 @@ const EVENT_LABELS: Record<string, string> = {
   cleanup: "Cleaned up",
   handover: "Handed to another agent",
   takeover: "Taken over",
+  preview: "Preview",
   github: "GitHub",
 }
 

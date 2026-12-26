@@ -89,6 +89,7 @@ Ye `CLAUDE.local.md`, `AGENTS.md`, `.taskbot.json`, Claude hook aur pre-push hoo
 - `allow_failures`: user ki ijazat, wajah aur aakhri tareekh ke saath.
 - `require_review` (default `false`): agent review ke approval ke baghair PR draft rehta hai. `max_review_rounds` default 3.
 - `require_ci` (default `false`): `true` ya checks ke naam, e.g. `["ci"]`. CI pass hone tak bot PR ko merge ke liye tayyar nahi kehta. Asli taala GitHub ki branch protection hai.
+- `preview`: task ka app merge se pehle chala kar dekhna ([docs/PREVIEW.md](docs/PREVIEW.md)).
 
 ## Kai agents ek saath
 
@@ -131,6 +132,7 @@ Discord ka pehla card hamesha task ki taaza halat dikhata hai. Baqi updates usi 
 - **GitHub ki khabar:** bot har 2 minute (`TASKBOT_POLL_SECONDS`) baad GitHub se poochta hai, is liye merge, band issue aur haath se bane PR khud pata chal jate hain. Webhook ya tunnel zaroori nahi.
 - **Subah ka khulasa:** 9 baje ke baad (`TASKBOT_SUMMARY_HOUR`, `off` = band) har channel mein ek message: aap ke zimme kya hai, kal kya merge hua, kya chal raha hai, line mein kya hai.
 - **Tasveerein:** UI badle to agent `finish_task` ko `screenshots` deta hai. Discord par hamesha jati hain. Private repo mein PR par bhi lagti hain (alag branch `task-bot-screenshots` mein, jo kabhi merge nahi hoti). Public repo mein PR par nahi, jab tak `.taskbot.json` mein `"public_screenshots": true` na ho: wahan har koi dekh sakta hai. Bot tasveer ke andar likha private data nahi pehchan sakta.
+- **Preview:** merge se pehle task ka app apne computer par chala kar dekhein. `.taskbot.json` mein `preview` likhein, phir dashboard mein task khol kar **Start preview** dabayein. Phone (Tailscale) aur public link alag se on hote hain. Branch ka code aap ke PC par chalta hai: khatre [docs/PREVIEW.md](docs/PREVIEW.md) mein parh lein.
 - **Phone se dashboard:** `npm run phone`, tafseel [docs/DASHBOARD.md](docs/DASHBOARD.md).
 
 Ye sab tab chalta hai jab dashboard (`npm run dashboard`), `npm run server` ya koi Claude window khuli ho.

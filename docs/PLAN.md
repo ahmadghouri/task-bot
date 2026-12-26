@@ -9,6 +9,7 @@ Phase 3 se 7 lagataar: har phase test aur local commit ke baad agla. Push, merge
 - [x] **Phase 5** Agent memory (`task_memory`), Claude/Codex/Cursor handover, baqi MCP tools
 - [x] **Phase 6** Admin dashboard (neeche ke rules), `users` aur permissions
 - [x] **Phase 7** Multi-agent: task claims, optional local runner (default band, asli agent ke saath verify nahi hua)
+- [x] **v2.12** Project ke sabaq, coder/tester/reviewer team, PR preview, app ki error se ticket, CI/CD pipeline. Asli projects par verify hona baqi
 
 Asli GitHub/Discord par test abhi baqi hai (user ki ijazat aur webhook URL chahiye). Tab tak sab tests nakli GitHub/Discord par.
 

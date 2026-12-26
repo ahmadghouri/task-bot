@@ -29,6 +29,7 @@ Har repo ki `.git/taskbot-state.json` mein tasks aur Discord queue, lock files k
 | `incident_events` | App ki report, safai ke baad: type, message, stack, environment, release, route, count. Har incident ki 10 nayi, 30 din | project + event_id | Webhook server |
 | `incidents` | Ek error: fingerprint, message, frames, state (open/resolved/ignored), ginti, task, purane tasks. Ticket na ho to 90 din baad delete; aise 2000 per project | project + fingerprint | Webhook server, dashboard |
 | `incident_states` | Per project: ticket ka lease, roke hue tickets, khulase ka waqt | project | Webhook server |
+| `previews` | Chalte aur band previews: commit, ports, links, processes ki pehchan, chhota log. Band hone ke 7 din baad delete | Zinda preview per task; host + slot | Dashboard, preview-server |
 | `users` | Dashboard ke users: role, allowed projects, password ka sirf hash | `email` | `npm run dashboard:user`, Users page |
 | `dashboard_sessions` | Dashboard ke login (token ka sirf hash), expiry par khud mit-te hain | `token_hash` | Dashboard |
 
@@ -66,7 +67,8 @@ backlog → planning → in_progress → testing → review → merged → compl
 - `tasks.team`: Discord card ke liye team ka khulasa. `tasks.lessons_at`: merge ke baad sabaq dekh liye gaye. `tasks.import_key` = `incident:<id>:<round>` jab task error se bana ho.
 - `tasks.ci`: `state` (pending/passed/failed/none/unknown), `sha`, `failed[]` {name, url} (10 tak), `missing[]`. Log kabhi save nahi hota.
 - `projects.ci_required`: `.taskbot.json` ke `require_ci` ki copy; na ho = band, `[]` = koi bhi CI. `projects.lesson_seq`: aakhri sabaq number.
-- `audit_logs`: `dashboard:lesson.*` aur `dashboard:incident.*` owner ki tabdeeliyan.
+- `tasks.preview` {state, sha, url}: sirf jab preview chal raha ho. `task_events.type` mein `preview`.
+- `audit_logs`: `dashboard:preview.*`, `dashboard:lesson.*` aur `dashboard:incident.*` owner ki tabdeeliyan.
 
 ## Kaise mehfooz hai
 

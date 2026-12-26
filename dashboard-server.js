@@ -6,6 +6,7 @@ import { createDashboard } from "./src/dashboard/server/app.js";
 import { readDashboardConfig } from "./src/dashboard/server/config.js";
 import { BOT_DIR } from "./src/env.js";
 import { BotError } from "./src/errors.js";
+import { recoverPreviews } from "./src/preview/start.js";
 import { redact } from "./src/redact.js";
 import { startWorker } from "./src/workers/background.js";
 import { JOBS } from "./src/workers/jobs.js";
@@ -36,6 +37,7 @@ try {
   server = app.server;
   await listen(config);
   if (!app.isBuilt()) console.error("⚠️ " + app.missing);
+  await recoverPreviews();
   startWorker(JOBS); // the dashboard often stays open all day, longer than an agent
   console.log(`Dashboard: ${config.origin ?? `http://${config.host.includes(":") ? `[${config.host}]` : config.host}:${config.port}`}\nBand karne ke liye Ctrl+C.`);
 } catch (e) {
