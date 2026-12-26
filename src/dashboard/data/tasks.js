@@ -1,6 +1,7 @@
 // Data for the task table: one page of tasks, filtered and sorted by the database.
 import { z } from "zod";
 import { KIND_NAMES } from "../../domain/kinds.js";
+import { waitsForCi } from "../../domain/pull-request.js";
 import { STATUSES } from "../../domain/status.js";
 import { BotError } from "../../errors.js";
 import { Project, Task } from "../../models/index.js";
@@ -8,7 +9,7 @@ import { clean } from "../../reports/text.js";
 
 const MAX_ROWS = 10_000; // a list never counts or skips further than this
 const LIMITS = { maxTimeMS: 10_000 };
-const FIELDS = "project number title status kind priority agent issue issue_url branch pr_url pr_draft tests_verified review ci started_at updated_at";
+const FIELDS = "project number title status kind priority agent issue issue_url branch pr_url pr_draft tests_verified review ci active started_at updated_at";
 
 // Names that stand for several statuses. needs_you, working and done are also counted on the home page (home-data.ts).
 const GROUPS = {
@@ -47,7 +48,7 @@ function webUrl(value) {
   return url && /^https?:$/.test(url.protocol) && !url.username && !url.password ? text(url.href, 500) : null;
 }
 
-const row = (t, names) => ({
+const row = (t, names, withCi) => ({
   id: String(t._id),
   number: t.number,
   title: clean(t.title, 200),
@@ -64,6 +65,7 @@ const row = (t, names) => ({
   testsVerified: t.tests_verified ?? null,
   review: text(t.review, 40),
   ci: text(t.ci?.state, 40),
+  ciWaiting: waitsForCi(t, withCi.get(String(t.project))), // only with require_ci
   startedAt: iso(t.started_at),
   updatedAt: iso(t.updated_at),
 });
@@ -83,8 +85,9 @@ export async function listTasks({ projects } = {}, params) {
   const [tasks, found, named] = await Promise.all([
     skip >= MAX_ROWS ? [] : Task.find(filter).select(FIELDS).sort(SORTS[p.sort]).skip(skip).limit(Math.min(p.pageSize, MAX_ROWS - skip)).setOptions(LIMITS).lean(),
     Task.countDocuments(filter, { limit: MAX_ROWS + 1, ...LIMITS }),
-    Project.find({ _id: { $in: allowed } }).select("name").lean(),
+    Project.find({ _id: { $in: allowed } }).select("name ci_required").lean(),
   ]);
   const names = new Map(named.map((n) => [String(n._id), clean(n.name, 100)]));
-  return { items: tasks.map((t) => row(t, names)), total: Math.min(found, MAX_ROWS), page: p.page, pageSize: p.pageSize, truncated: found > MAX_ROWS };
+  const withCi = new Map(named.map((n) => [String(n._id), n]));
+  return { items: tasks.map((t) => row(t, names, withCi)), total: Math.min(found, MAX_ROWS), page: p.page, pageSize: p.pageSize, truncated: found > MAX_ROWS };
 }

@@ -1,8 +1,10 @@
 // Brings a task in line with its PR and issue on GitHub. Tool calls and webhooks both use it.
 // It always asks for the current state, so a late, repeated or reordered event cannot bring an old one back.
-import { ciOf, reviewOf } from "../domain/pull-request.js";
+import { failedNotice, passedNotice } from "../ci/notices.js";
+import { ciOf, reviewOf, sameCi } from "../domain/pull-request.js";
 import { BotError } from "../errors.js";
 import { viewIssue, viewPr } from "../github.js";
+import { Project } from "../models/index.js";
 import { findById } from "../repositories/tasks.js";
 import { humanDuration } from "../util.js";
 import { record, transition } from "./tasks.js";
@@ -44,15 +46,15 @@ async function refresh(task, where) {
   return whileActive(task, issue, pr, url, where);
 }
 
-function prChanges(task, pr, url) {
+function prChanges(task, pr, url, required) {
   const set = {};
   if (!task.pr_url) set.pr_url = url;
   if (pr.state !== (task.pr_state || "OPEN")) set.pr_state = pr.state;
   if (!task.pr_url || Boolean(pr.isDraft) !== Boolean(task.pr_draft)) set.pr_draft = Boolean(pr.isDraft);
   const review = reviewOf(pr);
   if (review !== (task.review || "none")) set.review = review;
-  const ci = ciOf(pr, task.ci);
-  if (ci?.state !== task.ci?.state || ci?.sha !== task.ci?.sha) set.ci = ci;
+  const ci = ciOf(pr, task.ci, required);
+  if (!sameCi(ci, task.ci)) set.ci = ci;
   // Someone pushed after the agent review of the PR's head (services/team.js).
   if (task.team?.pushed && pr.headRefOid) {
     const stale = pr.headRefOid !== task.team.commit;
@@ -75,7 +77,8 @@ const mergedCard = (task) => ({
 const notice = (task, icon, title, description) => ({ embed: { title: `${icon} Task #${task.issue} — ${title}`, description, color: 0xf1c40f } });
 
 async function whileActive(task, issue, pr, url, where) {
-  const set = pr ? prChanges(task, pr, url) : {};
+  const required = pr ? (await Project.findById(task.project).select("ci_required").lean())?.ci_required : undefined;
+  const set = pr ? prChanges(task, pr, url, required) : {};
   if (pr?.state === "MERGED") {
     const merged = await transition(task, "merged", { exact: true, set: { ...set, merged_at: pr.mergedAt ? new Date(pr.mergedAt) : new Date() }, note: set.pr_url && `PR ${url}`, notify: mergedCard(task) });
     // The merge is saved and announced; a failure from here on must not hide that.
@@ -92,6 +95,10 @@ async function whileActive(task, issue, pr, url, where) {
 
   let to = task.status;
   let note, notify;
+  if (required && set.ci && (set.ci.state !== task.ci?.state || set.ci.sha !== task.ci?.sha)) {
+    if (set.ci.state === "failed") notify = failedNotice(task, set.ci);
+    if (set.ci.state === "passed" && !pr.isDraft && reviewOf(pr) !== "changes_requested") notify = passedNotice(task, set.ci, url);
+  }
   if (set.pr_draft === true && to === "review") to = "in_progress";
   if (set.pr_draft === false && to === "in_progress") to = "review";
   if (set.pr_url) note = `PR ${url}${pr.isDraft ? " (draft)" : ""}`; // opened by hand; reports recognise this wording

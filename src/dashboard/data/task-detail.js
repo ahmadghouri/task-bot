@@ -1,5 +1,6 @@
 // Main facts of one task, with its external errors and Discord state. The lists are in task-detail-lists.js.
 import { z } from "zod";
+import { waitsForCi } from "../../domain/pull-request.js";
 import { isActive } from "../../domain/status.js";
 import { Operation, Project } from "../../models/index.js";
 import { blockedReason, statesAt } from "../../repositories/events.js";
@@ -18,6 +19,7 @@ const MAX_ITEMS = 100;
 const MAX_ERRORS = 20;
 const ALWAYS = new Date("9999-01-01"); // the whole history
 
+const list = (v) => (Array.isArray(v) ? v.slice(0, 20) : []);
 const texts = (list, max) => (Array.isArray(list) ? list.slice(0, MAX_ITEMS).map((v) => text(v, max)).filter(Boolean) : []);
 
 // done[i] belongs to items[i]; null when progress was never recorded.
@@ -58,7 +60,7 @@ export async function taskDetail(access, params) {
   const { task: t } = await openTask(access, taskDetailParams, params, FIELDS);
   const now = new Date();
   const [project, states, errors, discord, links, team] = await Promise.all([
-    Project.findById(t.project).select("name key").maxTimeMS(MAX_MS).lean(), statesAt([t._id], ALWAYS), findErrors(t), notifications(t), linkedTasks(t, access.projects), teamDetail(t, access.projects),
+    Project.findById(t.project).select("name key ci_required").maxTimeMS(MAX_MS).lean(), statesAt([t._id], ALWAYS), findErrors(t), notifications(t), linkedTasks(t, access.projects), teamDetail(t, access.projects),
   ]);
   const state = states.get(String(t._id));
   const blocked = t.status === "blocked" && state ? await blockedReason(t._id, state.seq, ALWAYS) : null;
@@ -86,6 +88,12 @@ export async function taskDetail(access, params) {
     pr: t.pr_url ? { number: num(Number(pr?.match(/\/pull\/(\d+)/)?.[1] ?? NaN)), url: pr, draft: bool(t.pr_draft), state: text(t.pr_state, 40) } : null,
     review: text(t.review, 40),
     ci: text(t.ci?.state, 40) && { state: text(t.ci.state, 40), sha: text(t.ci.sha, 64) },
+    ci_checks: {
+      required: Boolean(project?.ci_required), // require_ci in .taskbot.json
+      waiting: waitsForCi(t, project),
+      failed: list(t.ci?.failed).map((c) => ({ name: text(c?.name, 200), url: webUrl(c?.url) })).filter((c) => c.name),
+      missing: texts(t.ci?.missing, 200),
+    },
     tests_verified: bool(t.tests_verified),
     reopened: num(t.reopened) ?? 0,
     created_at: iso(t.created_at),

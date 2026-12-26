@@ -9,17 +9,40 @@ type Input = {
   pr_url?: string | null
   review?: string | null
   reason?: string | null
+  ci_waiting?: string | null // CI state while the project wants CI to pass first; null: nothing to wait for
 }
 
 const you = (text: string): NextStep => ({ who: "you", text })
 const agent = (text: string): NextStep => ({ who: "agent", text })
 const nobody = (text: string): NextStep => ({ who: "nobody", text })
 
-export function nextStep({ status, pr_url, review, reason }: Input): NextStep {
+function ciStep(state: string): NextStep {
+  switch (state) {
+    case "failed":
+      return you("CI failed. Ask the agent to fix it before you merge.")
+    case "pending":
+      return agent("CI has not finished. You can merge after it passes.")
+    case "none":
+      return you("There is no CI result yet. Merge only after CI passed.")
+    default:
+      return you(
+        "GitHub did not say if CI passed. Check it on the pull request."
+      )
+  }
+}
+
+export function nextStep({
+  status,
+  pr_url,
+  review,
+  reason,
+  ci_waiting,
+}: Input): NextStep {
   switch (status) {
     case "review":
       if (review === "changes_requested")
         return you("Changes were requested. Ask the agent to continue.")
+      if (ci_waiting) return ciStep(ci_waiting)
       return you(
         pr_url
           ? "Check the pull request and merge it."

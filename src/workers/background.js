@@ -7,7 +7,7 @@ import { recoverStuckTasks } from "../services/recovery.js";
 import { outdated } from "../version.js";
 
 // Runs while an agent has the bot open: resends Discord messages and frees stuck tasks.
-// server.js runs it too and adds its own jobs. It never touches git: switching branches in the background could disturb the user.
+// server.js runs it too and adds its own jobs. It only reads git, never changes it: switching branches in the background could disturb the user.
 export function startWorker(jobs = []) {
   const seconds = Number(setting("TASKBOT_WORKER_SECONDS") || 15);
   if (!seconds) return async () => {};

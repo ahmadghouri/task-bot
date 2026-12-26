@@ -30,6 +30,8 @@ import * as reportTests from "./src/tools/report-tests.js";
 import * as claims from "./src/tools/claim.js";
 import * as team from "./src/tools/team.js";
 import * as runs from "./src/tools/runs.js";
+import * as ciStatus from "./src/tools/ci-status.js";
+import * as setupCi from "./src/tools/setup-ci.js";
 
 const server = new McpServer({ name: "task-bot", version: VERSION });
 
@@ -38,6 +40,7 @@ const tools = [
   projectContext, find, taskContext, memory, recordLesson, subtask, blocker, reportTests,
   claims.claim, claims.release, runs.request, runs.status, runs.stop,
   team.start, team.join, team.review,
+  ciStatus, setupCi,
 ];
 for (const tool of tools) {
   server.registerTool(tool.name, tool.config, async (input) => {

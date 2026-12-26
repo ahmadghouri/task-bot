@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ciRequired } from "../ci/config.js";
 import { withLease } from "../db/lease.js";
 import { BotError } from "../errors.js";
 import { gh, git, run, withBodyFile } from "../exec.js";
@@ -117,6 +118,7 @@ async function finish(repo, task, { summary, draft, agentCommand, screenshots, m
     throw new BotError("MERGE_CONFLICT", `origin/${task.base} ke saath conflict hai, PR nahi banaya:\n${conflicts.map((f) => `- ${f}`).join("\n")}\n\nIs branch mein "git merge origin/${task.base}" chalao, conflicts hal karke commit karo, phir finish_task dobara.`);
 
   const quality = qualityConfig(settings);
+  const requireCi = ciRequired(settings);
   let current = Object.keys(quality.checks).length || agentCommand ? await transition(task, "testing") : task;
   try {
     const checked = await runChecks(root, current, quality, { agentCommand });
@@ -138,16 +140,17 @@ async function finish(repo, task, { summary, draft, agentCommand, screenshots, m
 
     const head = (await git(root, "rev-parse", "HEAD")).out;
     const { ci } = await findById(task._id); // a webhook may already have stored the result for the new commit
+    const waitCi = !asDraft && requireCi !== undefined && !(ci?.sha === head && ci.state === "passed"); // refresh.js tells the user when it passed
     // A draft is not ready for review, so the task stays in progress.
     current = await advance(current, asDraft ? "in_progress" : "review", {
       set: { pr_url: url, pr_draft: asDraft, pr_state: "OPEN", tests_verified: checked.verified, tests_summary: redact(forCard(checked)), finished_at: new Date(), ...review.set },
       ...(ci && ci.sha !== head && { unset: { ci: 1 } }),
       note: `PR ${url}${asDraft ? " (draft)" : ""}${allowedFailures && `. ${allowedFailures}`}`,
       notify: {
-        mention: !asDraft,
+        mention: !asDraft && !waitCi,
         ...(shots.length && { files: shots.map(({ path, name }) => ({ path, name })) }),
         embed: {
-          title: asDraft ? `📝 Task #${task.issue} — Draft PR` : `✅ Task #${task.issue} — Review ready`,
+          title: asDraft ? `📝 Task #${task.issue} — Draft PR` : waitCi ? `⏳ Task #${task.issue} — PR bana, CI ka intezar` : `✅ Task #${task.issue} — Review ready`,
           description: summary.slice(0, 800),
           color: asDraft ? 0x95a5a6 : 0x2ecc71,
           fields: [
@@ -167,7 +170,7 @@ async function finish(repo, task, { summary, draft, agentCommand, screenshots, m
     const learned = await learnFromTask(root, task).catch((e) => { console.error(`[task-bot] lessons: ${redact(e.message)}`); return []; });
 
     return [
-      asDraft ? "📝 DRAFT PR ban gaya (review ready nahi)" : "✅ Task review ke liye ready",
+      asDraft ? "📝 DRAFT PR ban gaya (review ready nahi)" : waitCi ? "⏳ PR ban gaya, magar CI pass hone tak merge ke liye tayyar NAHI" : "✅ Task review ke liye ready",
       `- PR: ${url}`,
       `- Duration: ${duration}`,
       `- Discord: ${discord}`,
@@ -176,7 +179,7 @@ async function finish(repo, task, { summary, draft, agentCommand, screenshots, m
       ...teamNotes.map((n) => `- Team: ${n}`),
       `\nChecks:\n${tests}`,
       ...(review.ready ? [] : [REVIEW_MISSING]),
-      checked.ready ? review.ready && "\nAb user PR review kar ke merge karega." : `\nUser ${CONFIG_FILE} mein checks.test set kare, phir finish_task dobara chalao: tests pass hue to PR ready ho jayega.`,
+      waitCi ? "\nKuch minute baad ci_status chalao. FAIL ho to theek karo, commit karo, phir finish_task dobara. CI pass hone par user ko khud khabar jati hai." : checked.ready ? review.ready && "\nAb user PR review kar ke merge karega." : `\nUser ${CONFIG_FILE} mein checks.test set kare, phir finish_task dobara chalao: tests pass hue to PR ready ho jayega.`,
     ].filter((l) => l !== false).join("\n");
   } catch (e) {
     if (current.status === "testing" && e.code !== "TESTS_FAILED") await transition(current, "in_progress", { note: `finish_task ruk gaya: ${e.message}` }).catch(() => {});

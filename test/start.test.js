@@ -8,7 +8,7 @@ describe("start", { concurrency: 2 }, () => {
 test("all tools are registered, finish_task with its old inputs", async (t) => {
   const { client } = await makeRepo(t).server();
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((x) => x.name).sort(), ["claim_task", "cleanup_task", "create_subtask", "find_existing_task", "finish_task", "get_daily_report", "get_project_context", "get_task_context", "get_weekly_report", "join_team", "next_task", "record_lesson", "release_task", "report_blocker", "report_tests", "request_run", "resume_task", "run_status", "run_task_checks", "save_task_memory", "setup_project", "start_task", "start_team", "stop_run", "submit_review", "task_status", "update_task"]);
+  assert.deepEqual(tools.map((x) => x.name).sort(), ["ci_status", "claim_task", "cleanup_task", "create_subtask", "find_existing_task", "finish_task", "get_daily_report", "get_project_context", "get_task_context", "get_weekly_report", "join_team", "next_task", "record_lesson", "release_task", "report_blocker", "report_tests", "request_run", "resume_task", "run_status", "run_task_checks", "save_task_memory", "setup_ci", "setup_project", "start_task", "start_team", "stop_run", "submit_review", "task_status", "update_task"]);
   assert.deepEqual(Object.keys(tools.find((x) => x.name === "finish_task").inputSchema.properties).sort(), ["draft", "project_dir", "screenshots", "summary", "test_command"]);
 });
 test("start creates issue, branch and ticket", async (t) => {

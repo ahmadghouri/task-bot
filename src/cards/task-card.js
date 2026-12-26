@@ -1,5 +1,6 @@
 // The live ticket: the first Discord message of a task. Always built from the saved task, so it shows the latest state.
 import { KINDS } from "../domain/kinds.js";
+import { clean, escapeMd } from "../reports/text.js";
 import { humanDuration } from "../util.js";
 
 // A change to one of these updates the card.
@@ -18,7 +19,7 @@ const STATUS = {
   cancelled: ["⚫ Cancelled", 0x95a5a6],
 };
 export const REVIEW = { approved: "✅ Approved", changes_requested: "🔁 Changes requested" };
-export const CI = { pending: "⏳ Pending", passed: "✅ Passed", failed: "❌ Failed" };
+export const CI = { pending: "⏳ Pending", passed: "✅ Passed", failed: "❌ Failed", none: "⚪ No check ran", unknown: "❔ Unknown" };
 // A verdict is always shown with its commit: it says nothing about any other.
 function agentReview({ round, max_rounds, verdict, commit, stale }) {
   if (!verdict) return "⏳ Abhi nahi hua";
@@ -26,6 +27,13 @@ function agentReview({ round, max_rounds, verdict, commit, stale }) {
   return `${what} (${commit.slice(0, 7)})${stale ? ". ⚠️ Is ke baad naye commit aaye, dobara review chahiye" : ""}`;
 }
 const FIELD_MAX = 1024;
+const names = (list) => list.map((n) => escapeMd(clean(n, 100))).join(", ");
+const ciText = ({ state, sha }) => `${CI[state]} (${sha.slice(0, 7)})`;
+export const ciFields = (ci) => [
+  { name: "CI", value: ciText(ci), inline: true },
+  ...(ci.failed?.length ? [{ name: "CI fail", value: names(ci.failed.map((f) => f.name)).slice(0, FIELD_MAX), inline: false }] : []),
+  ...(ci.missing?.length ? [{ name: "CI ka intezar", value: names(ci.missing).slice(0, FIELD_MAX), inline: false }] : []),
+];
 
 function checklist({ checklist: items = [], checklist_done: done = [] }) {
   const lines = items.map((i) => `${done.includes(i) ? "✅" : "⬜"} ${i.length > 200 ? i.slice(0, 199) + "…" : i}`);
@@ -72,7 +80,7 @@ export function taskCard(task, projectName) {
       field("Pull Request", task.pr_url ? task.pr_url + (task.pr_draft ? " (draft)" : "") : "Abhi nahi bana", false),
       ...(REVIEW[task.review] ? [field("Code review", REVIEW[task.review])] : []),
       ...(task.team ? [field("Agent review", agentReview(task.team))] : []),
-      ...(task.ci ? [field("CI", `${CI[task.ci.state]} (${task.ci.sha.slice(0, 7)})`)] : []),
+      ...(task.ci ? ciFields(task.ci) : []),
       field("Issue", task.issue_url || `#${task.issue}`, false),
     ],
   };

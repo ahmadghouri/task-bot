@@ -1,6 +1,5 @@
 import { ExternalLink, ProjectLink } from "@/components/links"
 import {
-  CiBadge,
   PriorityBadge,
   ReviewBadge,
   UnverifiedBadge,
@@ -79,16 +78,6 @@ export function MoreFacts({ task }: { task: TaskDetail }) {
           <Fact label="Base branch">{task.base ?? "—"}</Fact>
           <Fact label="Review">
             {task.review ? <ReviewBadge review={task.review} /> : "—"}
-          </Fact>
-          <Fact label="CI">
-            {task.ci ? (
-              <>
-                <CiBadge state={task.ci.state} />
-                {task.ci.sha && <code>{task.ci.sha.slice(0, 7)}</code>}
-              </>
-            ) : (
-              "—"
-            )}
           </Fact>
           <Fact label="In this status">
             {formatDuration(durations.status_ms)}

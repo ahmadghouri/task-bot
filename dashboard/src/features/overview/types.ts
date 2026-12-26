@@ -16,6 +16,7 @@ export type AttentionTask = {
   pr_url: string | null
   pr_draft: boolean | null
   review: string | null
+  ci_waiting?: string | null // only on waiting_review
   updated_at: string | null
 }
 

@@ -109,6 +109,12 @@ export interface TaskDetail {
   } | null
   review: string | null
   ci: { state: string; sha: string | null } | null
+  ci_checks: {
+    required: boolean // require_ci in .taskbot.json
+    waiting: string | null // see ci_waiting in lib/next-step.ts
+    failed: { name: string; url: string | null }[]
+    missing: string[]
+  }
   tests_verified: boolean | null
   reopened: number
   created_at: string | null

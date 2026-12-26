@@ -18,6 +18,7 @@ export type TaskRow = {
   testsVerified: boolean | null
   review: string | null
   ci: string | null
+  ciWaiting: string | null // see ci_waiting in lib/next-step.ts
   startedAt: string | null
   updatedAt: string | null
 }

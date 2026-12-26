@@ -37,6 +37,10 @@ export const viewPr = (url, where) =>
     return view("pr", url, PR_FIELDS, where);
   });
 
+// The output of the failed steps of one GitHub Actions job. ok: false while it still runs or when the log is gone.
+export const failedJobLog = (job, { cwd, repo }) =>
+  ghRetry(cwd, "run", "view", ...(repo ? ["--repo", repo] : []), "--job", String(job), "--log-failed");
+
 const PAGE = 200;
 
 // A failed lookup must stop the task: treating it as "not found" creates duplicates.

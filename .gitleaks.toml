@@ -1,0 +1,9 @@
+# Secret scan in CI (.github/workflows/ci.yml): the default rules, minus the invented values that tests feed to the redaction.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Invented values in tests"
+condition = "AND"
+paths = ['''^test/''']
+regexes = ['''abcdef123''', '''abcd1234secret''']

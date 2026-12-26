@@ -1,0 +1,116 @@
+# Checks every pushed branch and every pull request of Task Bot. Needs no secrets. See docs/CI.md.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request: # tests the result of the merge, and the only run that pull requests from forks get
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new commit ends the run of the old one. Push and pull request stay apart: ending one must not mark the other as cancelled.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    # Windows on purpose: the bot is used there, some tests only run there, and the image has mongod. See docs/CI.md.
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: Find mongod
+        run: |
+          mongod=$(ls -d "/c/Program Files/MongoDB/Server"/*/bin/mongod.exe | sort -V | tail -n 1)
+          "$mongod" --version
+          echo "TEST_MONGOD=$(cygpath -m "$mongod")" >> "$GITHUB_ENV"
+      - name: Tests with a private temporary database
+        run: npm test
+
+  dashboard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - id: install
+        run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: npm run build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Known vulnerabilities, bot
+        run: npm audit --audit-level=high
+      - name: Known vulnerabilities, dashboard
+        if: ${{ !cancelled() }}
+        run: npm audit --audit-level=high
+        working-directory: dashboard
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # a secret that was deleted later is still in the history
+      - name: Install gitleaks
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+      - name: Search the whole history for secrets
+        run: |
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --verbose .
+
+  # One name for branch protection: green only when every job above is.
+  ci:
+    if: ${{ always() }}
+    needs: [tests, dashboard, dependencies, secrets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = "success" ] || exit 1; done

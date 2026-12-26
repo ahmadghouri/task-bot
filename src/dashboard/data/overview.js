@@ -1,7 +1,8 @@
 // Data of the overview page: task counts, what needs attention, and recent activity.
 import { z } from "zod";
 import { whyBlocked } from "../../discord-bot/queries.js";
-import { Task, TaskEvent, TestRun } from "../../models/index.js";
+import { waitsForCi } from "../../domain/pull-request.js";
+import { Project, Task, TaskEvent, TestRun } from "../../models/index.js";
 import { countTasks, iso, narrow, parseParams, projectId, projectRefs, scopeOf, text, webUrl } from "./overview-shared.js";
 
 const DAY = 24 * 3600_000;
@@ -10,7 +11,7 @@ const RUNS_PER_TASK = 20; // newest check runs looked at per task
 const RAN_HERE = { source: { $in: ["project", "agent"] } }; // Task Bot ran it itself; what an agent only reports proves nothing
 const MAX_ACTIVITY = 10_000;
 const STALE_STATUSES = ["planning", "in_progress", "testing", "testing_failed", "blocked", "review"]; // waiting in the backlog is normal
-const FIELDS = "project number title status kind priority agent issue issue_url branch pr_url pr_draft review ci updated_at";
+const FIELDS = "project number title status kind priority agent issue issue_url branch pr_url pr_draft review ci active updated_at";
 
 export const overviewParams = z.strictObject({
   project: projectId.optional(),
@@ -72,13 +73,15 @@ export async function getOverview(scope, params) {
   const ids = narrow(allowed, project);
   const now = new Date();
   const refs = await projectRefs(ids);
-  const [counts, blocked, failing, review, stale] = await Promise.all([
+  const [counts, blocked, failing, review, stale, needCi] = await Promise.all([
     countTasks(ids),
     openTasks(ids, limit, { status: "blocked" }),
     checksFailing(ids, limit, refs),
     openTasks(ids, limit, { status: "review" }),
     openTasks(ids, limit, { status: { $in: STALE_STATUSES }, updated_at: { $lt: new Date(now - staleDays * DAY) } }),
+    Project.find({ _id: { $in: ids }, ci_required: { $exists: true } }).select("ci_required").lean(),
   ]);
+  const withCi = new Map(needCi.map((p) => [String(p._id), p]));
   const why = await whyBlocked(blocked.tasks);
   const list = ({ tasks, total }, more = () => ({})) => ({ items: tasks.map((t) => ({ ...taskItem(t, refs), ...more(t) })), total });
   return {
@@ -88,7 +91,7 @@ export async function getOverview(scope, params) {
     attention: {
       blocked: list(blocked, (t) => { const w = why.get(String(t._id)); return { blocked_since: iso(w?.since), reason: w?.reason || null }; }),
       checks_failing: failing,
-      waiting_review: list(review),
+      waiting_review: list(review, (t) => ({ ci_waiting: waitsForCi(t, withCi.get(String(t.project))) })),
       stale: { ...list(stale), days: staleDays },
     },
     token_usage: null, // not recorded

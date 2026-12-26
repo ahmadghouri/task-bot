@@ -37,6 +37,7 @@ function Row({ row: { task, text } }: { row: TurnRow }) {
   const canMerge =
     task.status === "review" &&
     task.review !== "changes_requested" &&
+    !task.ci_waiting &&
     /^https?:\/\//i.test(task.pr_url ?? "")
   return (
     <Item variant="outline" role="listitem">

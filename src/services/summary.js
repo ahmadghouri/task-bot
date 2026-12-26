@@ -32,7 +32,7 @@ async function sectionOf(project, { start, end }) {
   const of = (test) => open.filter(test);
   const yours = of((t) => NEEDS_USER.includes(t.status));
   const lines = [
-    ...list("Aap ka intezar", yours, nextStep),
+    ...list("Aap ka intezar", yours, (t) => nextStep(t, project)),
     ...list("Kal merge hue", merged),
     ...list("Agents ke paas", of((t) => ["in_progress", "testing"].includes(t.status))),
     ...list("Line mein", of((t) => t.status === "backlog")),
@@ -50,7 +50,7 @@ export async function morningSummary(now = new Date()) {
   await connectDb();
   const today = dateIn(zone, now);
   const channels = new Map();
-  for (const p of await Project.find({ summary_day: { $ne: today } }).select("name").sort({ name: 1 }).lean()) {
+  for (const p of await Project.find({ summary_day: { $ne: today } }).select("name ci_required").sort({ name: 1 }).lean()) {
     const hook = webhookOf(p.name);
     if (hook) channels.set(hook, [...(channels.get(hook) || []), p]);
   }

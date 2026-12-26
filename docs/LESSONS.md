@@ -11,7 +11,7 @@ Sirf us se jo kisi task mein waqai hua. Bot khud se koi sabaq nahi banata.
 | `check` | Project ka apna check fail hua, phir **wahi command** pass hui. Sabaq mein sirf wo jo record mein hai: check, command, kis folder ka kaam beech mein hua | Agent ki apni command, `report_tests`, ya check jo abhi tak fail hai |
 | `bug` | Memory ka `bug` apne hal ke saath, `root_cause`, `fix` | Bug jis ka hal nahi likha gaya; entry jo baad mein badal di gayi (`supersedes`) |
 | `blocker` | Rukawat aur wo entry jis ne usay `resolves` kiya | Rukawat jo sirf `update_task` se khuli: hal kahin likha nahi |
-| `review` | "Changes requested" review ki baat (team feature jorta hai, neeche dekho) | |
+| `review` | Agent review ka `critical` ya `major` finding ([TEAM.md](TEAM.md)), jab baad ke review ne kaam approve kar diya ho | `minor` findings; review jo abhi tak approve nahi hua |
 | `agent` | Agent ne `record_lesson` se likha. `evidence` lazmi hai, magar bot usay jaanch nahi sakta | |
 
 Seekhne ka waqt: `finish_task` jab PR bana de, aur task merge hone ke baad background mein ek dafa. Doosra hissa purane tasks, baghair bot ke bane PR, aur crash ko sambhalta hai: update ke baad pehle se merged tasks bhi 5-5 kar ke dekhe jate hain.
@@ -46,20 +46,3 @@ Talash, kism, tarteeb. Sabaq kholo to us ke tasks aur saboot, files aur tabdeeli
 - Sabaq isi PC ke database mein rehte hain. Bot unhein khud GitHub ya Discord par nahi bhejta.
 - Rebase ya delete hui branch par bot nahi jaan sakta ke kaunsi files badli thin: tab sabaq mein folder nahi hota.
 - Check ka output kabhi save nahi hota, is liye sabaq ye nahi bata sakta ke kaunsa test fail hua tha.
-
-## Code se jorna
-
-```js
-import { learnFrom } from "../services/lessons.js";
-
-await learnFrom(task, {
-  source: "review",
-  ref: `${review._id}:${i}`, // is waqiye ka naam; dobara aaye to kuch nahi badalta
-  text: finding.text,
-  files: [finding.file],
-  note: "Round 1, severity high",
-  commit: review.commit,
-});
-```
-
-`task` mein `_id`, `project`, `kind`. Kabhi throw nahi karta: `{ lesson, added }` ya `null` (wajah log mein). `recordLesson` wahi hai jo throw karta hai.
