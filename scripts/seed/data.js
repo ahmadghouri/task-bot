@@ -1,5 +1,5 @@
 // Demo rows for every page of the dashboard. All names and links are invented.
-import { AgentSession, AuditLog, NotificationJob, Operation, Project, Task, TaskEvent, TaskMemory, TestRun, WebhookEvent } from "../../src/models/index.js";
+import { AgentSession, AuditLog, Incident, IncidentEvent, NotificationJob, Operation, Project, Task, TaskEvent, TaskMemory, TestRun, WebhookEvent } from "../../src/models/index.js";
 import { isActive } from "../../src/domain/status.js";
 import { titleKey } from "../../src/util.js";
 
@@ -80,6 +80,22 @@ async function addAgents(project, tasks, now) {
   })));
 }
 
+async function addIncidents(project, tasks, now) {
+  const at = (hours) => new Date(now - hours * HOUR);
+  const later = new Date(now + 30 * 24 * HOUR);
+  const base = { project: project._id, environments: ["production"], releases: ["v1"], first_seen_at: at(90) };
+  const incidents = await insert(Incident, [
+    { ...base, type: "TypeError", message: "Cannot read properties of undefined (reading 'total')", frames: ["src/orders.js:42", "src/routes/checkout.js:10"], count: 17, last_seen_at: at(1), task: tasks[0]._id, ticket_at: at(90) },
+    { ...base, type: "Error", message: "Order {n} not found", frames: ["src/orders.js:88"], count: 4, last_seen_at: at(5), task: tasks[7]._id, state: "resolved", resolved_how: "merged", resolved_at: at(20), ticket_at: at(80) },
+    { ...base, type: "MongoServerError", message: "E{n} duplicate key error collection: shop.users", frames: ["src/users.js:12"], count: 2, last_seen_at: at(9), held_at: at(9), expires_at: later },
+    { ...base, type: "AbortError", message: "The operation was aborted", frames: [], count: 230, last_seen_at: at(2), state: "ignored", expires_at: later },
+  ].map((row, i) => ({ ...row, fingerprint: String(i + 1).repeat(64), created_at: at(90), updated_at: row.last_seen_at })));
+  await insert(IncidentEvent, incidents.flatMap((incident, i) => [0, 1, 2].map((n) => ({
+    project: project._id, incident: incident._id, event_id: `demo-report-${i}-${n}-00000000`, type: incident.type, message: incident.message.replace("{n}", String(1000 + n)), environment: "production", release: "v1", route: "GET /orders/:id",
+    stack: [`${incident.type}: ${incident.message}`, ...incident.frames.map((f) => `    at handler (${f}:5)`)].join("\n"), status: "processed", expires_at: later, created_at: at(n + 1), updated_at: at(n + 1),
+  }))));
+}
+
 // -> the projects
 export async function seed(now = Date.now()) {
   const names = ["shop", "billing"];
@@ -88,6 +104,7 @@ export async function seed(now = Date.now()) {
   for (const [i, project] of projects.entries()) {
     const tasks = await addTasks(project, `https://github.com/example/${names[i]}`, i ? 12 : 30, now);
     await addAgents(project, tasks, now);
+    await addIncidents(project, tasks, now);
   }
   const repo = WebhookEvent.schema.path("repo") && { repo: projects[0].key }; // a field the webhook server needs
   await insert(WebhookEvent, ["processed", "ignored", "failed", "processed"].map((status, i) => ({ delivery_id: `demo-${i}`, event: i % 2 ? "issues" : "pull_request", ...repo, status, ...(status === "failed" && { last_error: "Demo error" }), created_at: new Date(now - i * HOUR), updated_at: new Date(now - i * HOUR) })));
