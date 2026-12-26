@@ -22,7 +22,7 @@ export const config = {
   inputSchema: z.strictObject({
     project_dir: projectDir,
     write: z.boolean().default(false).describe("True = file(s) task ki branch ke folder mein likho. Sirf user ke saaf kehne par"),
-    deploy: z.boolean().default(false).describe("True = haath se chalne wale deploy workflow ka khaali template bhi (GitHub environment approval ke saath). Sirf user mange to"),
+    deploy: z.boolean().default(false).describe("True = haath se chalne wale deploy workflow ka khaali template bhi (GitHub par user ki ijazat ke baad chalta hai). Sirf user mange to"),
   }),
 };
 
