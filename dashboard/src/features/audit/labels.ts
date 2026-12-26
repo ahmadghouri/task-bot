@@ -56,8 +56,7 @@ export const RESULT_OPTIONS: Option[] = [
 ]
 
 function userChange(action: string) {
-  const [, field, value] =
-    action.match(/^dashboard:user\.([a-z]+)(?:=([^:]*))?:/) ?? []
+  const [, field, value] = action.match(/^dashboard:user\.([a-z]+)(?:=([^:]*))?:/) ?? []
   switch (field) {
     case "create":
       return "User created"
@@ -77,8 +76,7 @@ function userChange(action: string) {
 // null: there is no name for this action, so it is shown as it was recorded.
 export function actionLabel(action: string): string | null {
   if (Object.hasOwn(ACTIONS, action)) return ACTIONS[action]
-  if (action.startsWith("discord:/"))
-    return `Discord command ${action.slice("discord:".length)}`
+  if (action.startsWith("discord:/")) return `Discord command ${action.slice("discord:".length)}`
   if (action.startsWith("dashboard:GET ")) return "Dashboard view refused"
   if (action.startsWith("dashboard:PATCH ")) return "Dashboard change refused"
   return userChange(action)
@@ -101,10 +99,8 @@ export function actorValue({ type, id }: AuditActor): string | null {
 
 function valueLabel(value: string) {
   if (value === NOT_SIGNED_IN) return "Not signed in"
-  if (value.startsWith("discord:"))
-    return `Discord user ${value.slice("discord:".length)}`
-  if (value.startsWith("dashboard:"))
-    return `Dashboard user ${value.slice("dashboard:".length)}`
+  if (value.startsWith("discord:")) return `Discord user ${value.slice("discord:".length)}`
+  if (value.startsWith("dashboard:")) return `Dashboard user ${value.slice("dashboard:".length)}`
   return Object.hasOwn(SYSTEM_ACTORS, value) ? SYSTEM_ACTORS[value] : value
 }
 
@@ -116,37 +112,17 @@ export function actorLabel(actor: AuditActor) {
 }
 
 // A value from a link or a table row stays selectable even when it is not in the list.
-const withSelected = (
-  options: Option[],
-  selected: string,
-  label: (value: string) => string
-) =>
-  !selected || options.some(({ value }) => value === selected)
-    ? options
-    : [...options, { value: selected, label: label(selected) }]
+const withSelected = (options: Option[], selected: string, label: (value: string) => string) =>
+  !selected || options.some(({ value }) => value === selected) ? options : [...options, { value: selected, label: label(selected) }]
 
-export const actionOptions = (selected: string) =>
-  withSelected(
-    ACTION_OPTIONS,
-    selected,
-    (action) => actionLabel(action) ?? action
-  )
+export const actionOptions = (selected: string) => withSelected(ACTION_OPTIONS, selected, (action) => actionLabel(action) ?? action)
 
-export function actorOptions(
-  users: { id: string; email: string }[],
-  selected: string
-) {
+export function actorOptions(users: { id: string; email: string }[], selected: string) {
   const options = [
     { value: "agent", label: "All agents" },
-    ...users.map(({ id, email }) => ({
-      value: `dashboard:${id}`,
-      label: email,
-    })),
+    ...users.map(({ id, email }) => ({ value: `dashboard:${id}`, label: email })),
     { value: NOT_SIGNED_IN, label: valueLabel(NOT_SIGNED_IN) },
-    ...Object.entries(SYSTEM_ACTORS).map(([value, label]) => ({
-      value,
-      label,
-    })),
+    ...Object.entries(SYSTEM_ACTORS).map(([value, label]) => ({ value, label })),
   ]
   return withSelected(options, selected, valueLabel)
 }
