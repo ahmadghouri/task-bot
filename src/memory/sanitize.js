@@ -50,7 +50,7 @@ function isCard(digits) {
   return sum % 10 === 0;
 }
 
-const hidePersonal = (text) => text
+export const hidePersonal = (text) => text
   .replace(/\b[\w.%+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}\b(?!:)/g, "[EMAIL]") // "git@host.com:repo" is not one
   .replace(/(?<![\w-])\d(?:[ -]?\d){12,18}(?![\w-])/g, (m) => (isCard(m.replace(/\D/g, "")) ? "[CARD]" : m))
   .replace(/(?<![\w-])\d{5}-\d{7}-\d(?![\w-])/g, "[ID]") // Pakistani CNIC

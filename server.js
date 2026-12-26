@@ -2,6 +2,7 @@
 import { closeDb } from "./src/db/connection.js";
 import { setting } from "./src/env.js";
 import { startServer } from "./src/http/start.js";
+import { incidentSecrets } from "./src/incidents/intake.js";
 import { redact } from "./src/redact.js";
 
 let app;
@@ -14,6 +15,7 @@ try {
 }
 console.log(`Task Bot server: ${app.url}`);
 console.log(setting("GITHUB_WEBHOOK_SECRET") ? "GitHub webhooks: /webhooks/github" : "⚠️ GITHUB_WEBHOOK_SECRET set nahi, webhooks band hain. Dekhein docs/WEBHOOKS.md");
+console.log(incidentSecrets().length ? `Incidents: /incidents (${incidentSecrets().length} project)` : "Incidents band hain (optional). Dekhein docs/INCIDENTS.md");
 
 let closing = false;
 async function shutdown() {

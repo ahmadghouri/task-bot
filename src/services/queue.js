@@ -15,12 +15,19 @@ const RANK = { high: 0, medium: 1, low: 2 };
 export const waitingTasks = async (project) =>
   (await Task.find({ project, status: "backlog" }).limit(200).lean()).sort((a, b) => (RANK[a.priority] ?? 1) - (RANK[b.priority] ?? 1) || a.number - b.number);
 
-// -> { task, problem }. Without GitHub the task still waits in line; start_task makes the missing issue.
-export async function queueTask(project, input) {
-  const fields = redact(input);
-  const same = await findActiveByTitle(project._id, titleKey(fields.title));
+async function assertNew(project, title) {
+  const same = await findActiveByTitle(project._id, titleKey(title));
   if (same) throw new BotError("DUPLICATE_TASK", `Ye task pehle se hai: TB-${same.number}.`);
-  const task = await createTask(project, { ...fields, status: "backlog" }, { note: "Dashboard se likha gaya" });
+}
+
+// -> { task, problem }. Without GitHub the task still waits in line; start_task makes the missing issue.
+// key: calling again with the same key goes on with the same task, for callers that repeat after a crash.
+export async function queueTask(project, input, { key, note = "Dashboard se likha gaya" } = {}) {
+  const fields = { ...redact(input), ...(key && { import_key: key }) };
+  const earlier = key && (await Task.findOne({ project: project._id, import_key: key }).lean());
+  if (earlier?.issue || (earlier && earlier.status !== "backlog")) return { task: earlier, problem: null };
+  if (!earlier) await assertNew(project, fields.title);
+  const task = earlier || (await createTask(project, { ...fields, status: "backlog" }, { note }));
   try {
     const root = project.paths?.find((p) => fs.existsSync(p));
     if (!root) throw new BotError("PROJECT_FOLDER_MISSING", "Project ka folder is PC par nahi mila.");
@@ -33,8 +40,9 @@ export async function queueTask(project, input) {
       },
       create: () => createIssue(root, task.title, mergeIssueBody("", task)),
     });
-    const linked = await record(task, { type: "linked", set: { issue: issue.number, issue_url: issue.url }, note: `Issue #${issue.number}` });
-    await record(linked, { note: "Agent ke intezar mein", notify: ticket(linked, "New task, waiting for an agent") });
+    // Issue and ticket are saved together, so a crash cannot leave one without the other.
+    const set = { issue: issue.number, issue_url: issue.url };
+    await record(task, { type: "linked", set, note: `Issue #${issue.number}, agent ke intezar mein`, notify: ticket({ ...task, ...set }, "New task, waiting for an agent") });
     await deliver(task._id, { force: true, wait: 5000 });
     return { task: await findById(task._id), problem: null };
   } catch (e) {

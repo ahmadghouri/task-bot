@@ -4,6 +4,7 @@ import { isOpen } from "../domain/ready.js";
 import { BotError } from "../errors.js";
 import { currentBranch } from "../repo.js";
 import { findByBranch } from "../repositories/tasks.js";
+import { incidentNote } from "../incidents/note.js";
 import { liveClaim } from "../services/claims.js";
 import { openProject } from "../services/projects.js";
 import { waitingTasks } from "../services/queue.js";
@@ -29,10 +30,12 @@ export async function handler({ project_dir, worktree }, meta) {
       const started = await start.handler({
         project_dir, worktree, title: t.title, description: t.description, checklist: t.checklist, kind: t.kind, priority: t.priority, extra_labels: t.labels, agent: agentName(meta.client),
       }, meta);
+      const incident = await incidentNote(t);
       const left = waiting.length - i - 1;
       return [
         started, `\n"${t.title}"`, t.description,
         ...(t.checklist.length ? ["\nChecklist:", ...t.checklist.map((c) => `  ☐ ${c}`)] : ["\nChecklist nahi likhi gayi: pehle khud chhote steps soch lo."]),
+        ...incident,
         `\nLine mein ${left} task aur ${left === 1 ? "hai" : "hain"}. Ye mukammal kar ke hi agla uthana.`,
       ].join("\n");
     } catch (e) {
