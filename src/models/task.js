@@ -1,6 +1,7 @@
 import { KIND_NAMES } from "../domain/kinds.js";
 import { STATUSES } from "../domain/status.js";
 import { define, lease, ObjectId, project, Schema } from "./shared.js";
+import { teamSummary } from "./team.js";
 
 const whenActive = (extra) => ({ unique: true, partialFilterExpression: { active: true, ...extra } });
 
@@ -33,6 +34,7 @@ export const Task = define("Task", "tasks", {
   issue_state: { type: String, enum: ["OPEN", "CLOSED"] },
   review: { type: String, enum: ["none", "approved", "changes_requested"] },
   ci: { type: new Schema({ state: { type: String, enum: ["pending", "passed", "failed"], required: true }, sha: { type: String, required: true } }, { _id: false }) },
+  team: teamSummary, // services/team.js
   tests_verified: Boolean,
   tests_summary: { type: String, maxlength: 1024 }, // one line per check, never command output
   reopened: { type: Number, default: 0 },

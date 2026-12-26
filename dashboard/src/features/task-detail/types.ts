@@ -44,6 +44,43 @@ export interface Notifications {
   truncated: boolean
 }
 
+export interface TeamMember {
+  role: string | null
+  name: string | null // what the agent called itself
+  client: string | null
+  at: string | null
+}
+
+export interface ReviewFinding {
+  file: string | null
+  line: number | null
+  severity: string | null
+  text: string | null
+}
+
+export interface AgentReview {
+  id: string
+  round: number | null
+  commit: string | null
+  verdict: string | null // approve, changes_requested
+  current: boolean // false: older than the newest review, or than the code
+  summary: string | null
+  reviewer: string | null
+  client: string | null
+  same_session: boolean
+  findings: ReviewFinding[]
+  at: string | null
+}
+
+export interface TeamDetail {
+  members: TeamMember[]
+  tester_task: LinkedTask | null
+  rounds_used: number | null
+  rounds_allowed: number | null
+  reviews: AgentReview[] // newest first
+  reviews_total: number
+}
+
 export interface TaskDetail {
   id: string
   number: number
@@ -89,6 +126,7 @@ export interface TaskDetail {
   parent: LinkedTask | null
   depends_on: LinkedTasks
   subtasks: LinkedTasks
+  team: TeamDetail | null
   operation_errors: { items: OperationError[]; truncated: boolean }
   notifications: Notifications
 }

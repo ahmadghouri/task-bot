@@ -53,6 +53,7 @@ async function fakeGh(a, { cwd } = {}) {
       write(d);
       return url;
     }
+    case "pr edit": pr.body = body(); write(d); return "";
     case "pr ready": pr.isDraft = a.includes("--undo"); write(d); return "";
     case "pr view": return a.includes(".state") ? pr.state : JSON.stringify(pr);
   }

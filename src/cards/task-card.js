@@ -3,7 +3,7 @@ import { KINDS } from "../domain/kinds.js";
 import { humanDuration } from "../util.js";
 
 // A change to one of these updates the card.
-export const CARD_FIELDS = ["status", "agent", "branch", "checklist", "checklist_done", "tests_summary", "tests_verified", "pr_url", "pr_draft", "review", "ci"];
+export const CARD_FIELDS = ["status", "agent", "branch", "checklist", "checklist_done", "tests_summary", "tests_verified", "pr_url", "pr_draft", "review", "ci", "team"];
 
 const STATUS = {
   backlog: ["⚪ Backlog", 0x95a5a6],
@@ -19,6 +19,12 @@ const STATUS = {
 };
 export const REVIEW = { approved: "✅ Approved", changes_requested: "🔁 Changes requested" };
 export const CI = { pending: "⏳ Pending", passed: "✅ Passed", failed: "❌ Failed" };
+// A verdict is always shown with its commit: it says nothing about any other.
+function agentReview({ round, max_rounds, verdict, commit, stale }) {
+  if (!verdict) return "⏳ Abhi nahi hua";
+  const what = verdict === "approve" ? "✅ Approved" : `🔁 Changes requested, round ${round}/${max_rounds}`;
+  return `${what} (${commit.slice(0, 7)})${stale ? ". ⚠️ Is ke baad naye commit aaye, dobara review chahiye" : ""}`;
+}
 const FIELD_MAX = 1024;
 
 function checklist({ checklist: items = [], checklist_done: done = [] }) {
@@ -65,6 +71,7 @@ export function taskCard(task, projectName) {
       field("Tests", tests(task), false),
       field("Pull Request", task.pr_url ? task.pr_url + (task.pr_draft ? " (draft)" : "") : "Abhi nahi bana", false),
       ...(REVIEW[task.review] ? [field("Code review", REVIEW[task.review])] : []),
+      ...(task.team ? [field("Agent review", agentReview(task.team))] : []),
       ...(task.ci ? [field("CI", `${CI[task.ci.state]} (${task.ci.sha.slice(0, 7)})`)] : []),
       field("Issue", task.issue_url || `#${task.issue}`, false),
     ],

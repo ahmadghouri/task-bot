@@ -68,6 +68,8 @@ async function planBranch({ repo }, task, trees, blockers) {
   return { name: task.branch, sha: ref.out };
 }
 
+const isIn = async (root, sha, head) => sha === head || (/^[0-9a-f]{40,64}$/.test(head) && (await git(root, "merge-base", "--is-ancestor", sha, head)).ok);
+
 // Everything that would be removed, and every reason not to. Changes nothing.
 async function makePlan(ctx, task) {
   const blockers = [];
@@ -82,7 +84,8 @@ async function makePlan(ctx, task) {
     const pr = await pullRequest(ctx.repo.root, task);
     if (pr.error !== undefined) blockers.push(`PR check nahi ho saka: ${pr.error}`);
     else if (pr.state !== "MERGED") blockers.push(`PR merged nahi hai (${pr.state})`);
-    else if (branch && branch.sha !== pr.headRefOid) blockers.push(`local branch (${branch.sha.slice(0, 8)}) aur merge hue PR (${String(pr.headRefOid).slice(0, 8)}) ke commits alag hain, shayad kuch commits push nahi hue`);
+    // The branch of a tester ends inside the coder's PR, so it is enough that the PR contains it.
+    else if (branch && !(await isIn(ctx.repo.root, branch.sha, pr.headRefOid))) blockers.push(`local branch (${branch.sha.slice(0, 8)}) aur merge hue PR (${String(pr.headRefOid).slice(0, 8)}) ke commits alag hain, shayad kuch commits push nahi hue`);
   }
   return { blockers, worktree, branch };
 }

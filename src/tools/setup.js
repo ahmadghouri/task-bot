@@ -19,6 +19,7 @@ export const config = {
   inputSchema: {
     project_dir: projectDir,
     test_command: z.string().trim().min(1).optional().describe(`Project ka test command (${CONFIG_FILE} mein save hoga), e.g. 'npm test'`),
+    team_agents: z.boolean().default(false).describe("True = Claude Code ke subagents task-bot-tester aur task-bot-reviewer bhi lagao (.claude/agents, sirf is PC par)"),
   },
 };
 
@@ -60,7 +61,20 @@ async function installPrePush(repo, branches) {
   return `pre-push hook: ${branches.join(", ")} par direct push block`;
 }
 
-export async function handler({ project_dir, test_command }, meta) {
+// A file of the same name that the bot did not write is left alone.
+function installTeamAgents(root, mine) {
+  return ["task-bot-tester.md", "task-bot-reviewer.md"].map((name) => {
+    const f = `.claude/agents/${name}`;
+    const dst = path.join(root, f);
+    if (fs.existsSync(dst) && !fs.readFileSync(dst, "utf8").includes("<!-- task-bot team role -->")) return `${f}: project ki apni file hai, nahi chheri`;
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(path.join(BOT_DIR, "templates", "agents", name), dst);
+    mine.push(f);
+    return `${f}: lag gayi`;
+  });
+}
+
+export async function handler({ project_dir, test_command, team_agents }, meta) {
   const { repo } = await openProject(project_dir, meta);
   const { root } = repo;
 
@@ -99,6 +113,8 @@ export async function handler({ project_dir, test_command }, meta) {
       done.push(`${f}: ban gayi`);
     }
   }
+
+  if (team_agents) done.push(...installTeamAgents(root, mine));
 
   fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
   atomicWrite(settingsFile, JSON.stringify(withGuardHook(settings), null, 2) + "\n");

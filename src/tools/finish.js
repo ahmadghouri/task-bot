@@ -14,6 +14,7 @@ import { findById } from "../repositories/tasks.js";
 import { forPullRequest, MAX_SHOTS, readShots } from "../screenshots.js";
 import { claimTask, releaseTask } from "../services/claims.js";
 import { deliver } from "../services/notifications.js";
+import { handInTests, REVIEW_MISSING, reviewFor, reviewRequired } from "../services/team.js";
 import { runOnce } from "../services/operations.js";
 import { advance, transition } from "../services/tasks.js";
 import { humanDuration } from "../util.js";
@@ -99,6 +100,8 @@ async function finish(repo, task, { summary, draft, agentCommand, screenshots, m
   const { root } = repo;
   if (!task.active || task.status === "planning") throw new BotError("TASK_NOT_OPEN", `Task TB-${task.number} '${task.status}' hai, finish nahi ho sakta.`);
   if (task.status === "blocked") throw new BotError("TASK_BLOCKED", "Task blocked hai. Rukawat khatam ho to pehle update_task status: in_progress ke saath chalao.");
+  const settings = projectConfig(repo);
+  const needsReview = await reviewRequired(task, settings);
   // Work that is already done is not stopped by the agent limit.
   await claimTask(task._id, meta.session, { limit: Infinity, client: meta.client });
   await assertClean(repo, name);
@@ -112,7 +115,6 @@ async function finish(repo, task, { summary, draft, agentCommand, screenshots, m
   if (conflicts.length)
     throw new BotError("MERGE_CONFLICT", `origin/${task.base} ke saath conflict hai, PR nahi banaya:\n${conflicts.map((f) => `- ${f}`).join("\n")}\n\nIs branch mein "git merge origin/${task.base}" chalao, conflicts hal karke commit karo, phir finish_task dobara.`);
 
-  const settings = projectConfig(repo);
   const quality = qualityConfig(settings);
   let current = Object.keys(quality.checks).length || agentCommand ? await transition(task, "testing") : task;
   try {
@@ -122,21 +124,22 @@ async function finish(repo, task, { summary, draft, agentCommand, screenshots, m
     const allowedFailures = forHistory(checked); // the blocking ones never get here
     await push(root, task.branch);
 
-    const asDraft = draft || !checked.ready;
+    const review = await reviewFor(root, task, needsReview);
+    const asDraft = draft || !checked.ready || !review.ready;
     const duration = humanDuration(Date.now() - task.started_at);
     const pictures = await forPullRequest(root, task, shots, { allowPublic: settings.public_screenshots === true });
     const extra = pictures.markdown ? `\n\n${pictures.markdown}` : "";
     const url = await publishPr(root, task, {
       draft: asDraft,
-      note: `${summary}\n\n${tests}${extra}`,
-      body: `Closes #${task.issue}\n\n## Summary\n${summary}\n\n## Tests\n${tests}${extra}\n\n${await changesSection(root, task.base)}⏱️ Duration: ${duration}`,
+      note: `${summary}\n\n${tests}${review.pr}${extra}`,
+      body: `Closes #${task.issue}\n\n## Summary\n${summary}\n\n## Tests\n${tests}${review.pr}${extra}\n\n${await changesSection(root, task.base)}⏱️ Duration: ${duration}`,
     });
 
     const head = (await git(root, "rev-parse", "HEAD")).out;
     const { ci } = await findById(task._id); // a webhook may already have stored the result for the new commit
     // A draft is not ready for review, so the task stays in progress.
     current = await advance(current, asDraft ? "in_progress" : "review", {
-      set: { pr_url: url, pr_draft: asDraft, pr_state: "OPEN", tests_verified: checked.verified, tests_summary: redact(forCard(checked)), finished_at: new Date() },
+      set: { pr_url: url, pr_draft: asDraft, pr_state: "OPEN", tests_verified: checked.verified, tests_summary: redact(forCard(checked)), finished_at: new Date(), ...review.set },
       ...(ci && ci.sha !== head && { unset: { ci: 1 } }),
       note: `PR ${url}${asDraft ? " (draft)" : ""}${allowedFailures && `. ${allowedFailures}`}`,
       notify: {
@@ -156,6 +159,7 @@ async function finish(repo, task, { summary, draft, agentCommand, screenshots, m
         },
       },
     });
+    const teamNotes = await handInTests(root, task, url, { draft: asDraft });
     if (!asDraft) await releaseTask(task._id, meta.session).catch(() => {}); // in review: another agent may handle the comments
     const discord = await deliver(task._id, { force: true, wait: 10_000 });
 
@@ -165,9 +169,11 @@ async function finish(repo, task, { summary, draft, agentCommand, screenshots, m
       `- Duration: ${duration}`,
       `- Discord: ${discord}`,
       ...(pictures.note ? [`- Note: ${pictures.note}`] : []),
+      ...teamNotes.map((n) => `- Team: ${n}`),
       `\nChecks:\n${tests}`,
-      checked.ready ? "\nAb user PR review kar ke merge karega." : `\nUser ${CONFIG_FILE} mein checks.test set kare, phir finish_task dobara chalao: tests pass hue to PR ready ho jayega.`,
-    ].join("\n");
+      ...(review.ready ? [] : [REVIEW_MISSING]),
+      checked.ready ? review.ready && "\nAb user PR review kar ke merge karega." : `\nUser ${CONFIG_FILE} mein checks.test set kare, phir finish_task dobara chalao: tests pass hue to PR ready ho jayega.`,
+    ].filter((l) => l !== false).join("\n");
   } catch (e) {
     if (current.status === "testing" && e.code !== "TESTS_FAILED") await transition(current, "in_progress", { note: `finish_task ruk gaya: ${e.message}` }).catch(() => {});
     throw e;
