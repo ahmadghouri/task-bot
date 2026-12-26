@@ -12,6 +12,7 @@ import { redact } from "../redact.js";
 import { assertClean, CONFIG_FILE, projectConfig } from "../repo.js";
 import { findById } from "../repositories/tasks.js";
 import { forPullRequest, MAX_SHOTS, readShots } from "../screenshots.js";
+import { learnFromTask } from "../services/learn.js";
 import { claimTask, releaseTask } from "../services/claims.js";
 import { deliver } from "../services/notifications.js";
 import { handInTests, REVIEW_MISSING, reviewFor, reviewRequired } from "../services/team.js";
@@ -162,12 +163,15 @@ async function finish(repo, task, { summary, draft, agentCommand, screenshots, m
     const teamNotes = await handInTests(root, task, url, { draft: asDraft });
     if (!asDraft) await releaseTask(task._id, meta.session).catch(() => {}); // in review: another agent may handle the comments
     const discord = await deliver(task._id, { force: true, wait: 10_000 });
+    // The pull request is there; a problem with lessons is only worth a line in the log.
+    const learned = await learnFromTask(root, task).catch((e) => { console.error(`[task-bot] lessons: ${redact(e.message)}`); return []; });
 
     return [
       asDraft ? "📝 DRAFT PR ban gaya (review ready nahi)" : "✅ Task review ke liye ready",
       `- PR: ${url}`,
       `- Duration: ${duration}`,
       `- Discord: ${discord}`,
+      ...(learned.length ? [`- Sabaq: ${learned.map((n) => `L${n}`).join(", ")} (agle tasks ko dikhenge)`] : []),
       ...(pictures.note ? [`- Note: ${pictures.note}`] : []),
       ...teamNotes.map((n) => `- Team: ${n}`),
       `\nChecks:\n${tests}`,

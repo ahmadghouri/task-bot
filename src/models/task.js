@@ -44,6 +44,7 @@ export const Task = define("Task", "tasks", {
   finished_at: Date, // PR published
   merged_at: Date,
   completed_at: Date,
+  lessons_at: Date, // services/learn.js looked at the finished task
   import_key: String, // where the task came from: an old JSON record or an incident; unique in the project
   reminder: { at: Date, count: Number }, // services/reminders.js; a change after `at` starts the count again
   leases: { finish: lease, deliver: lease, work: lease }, // work = the agent that has the task (services/claims.js)
@@ -58,4 +59,5 @@ export const Task = define("Task", "tasks", {
   [{ parent: 1 }, { sparse: true }],
   [{ status: 1, "leases.finish.until": 1 }],
   [{ "leases.work.owner": 1 }, { sparse: true }],
+  [{ lessons_at: 1, status: 1, _id: -1 }],
 ]);

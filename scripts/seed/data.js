@@ -1,5 +1,6 @@
 // Demo rows for every page of the dashboard. All names and links are invented.
-import { AgentSession, AuditLog, Incident, IncidentEvent, NotificationJob, Operation, Project, Task, TaskEvent, TaskMemory, TestRun, WebhookEvent } from "../../src/models/index.js";
+import { AgentSession, AuditLog, Incident, IncidentEvent, Lesson, LessonEvidence, NotificationJob, Operation, Project, Task, TaskEvent, TaskMemory, TestRun, WebhookEvent } from "../../src/models/index.js";
+import { lessonKey, wordsIn } from "../../src/domain/lessons.js";
 import { isActive } from "../../src/domain/status.js";
 import { titleKey } from "../../src/util.js";
 
@@ -71,6 +72,19 @@ async function addTasks(project, repo, count, now) {
   return tasks;
 }
 
+const LESSONS = [
+  ["check", 'The "test" check (npm test) failed and passed only after more work on src/cart.', "2 failed tests", ["src/cart/total.js"]],
+  ["bug", "Problem: Totals are wrong for refunds. Solution: Refunds are stored as negative amounts, add them.", null, ["src/orders/refund.js"]],
+  ["blocker", "Blocker: The export needs an API key. Solution: The key is in the password manager, ask the owner.", null, []],
+  ["agent", "The upload limit is set in the proxy as well as in the app", "A 5 MB file was still refused", []],
+];
+
+async function addLessons(project, tasks, now) {
+  const at = (n) => new Date(now - (n * 30 + 2) * HOUR);
+  const lessons = await insert(Lesson, LESSONS.map(([kind, text, , files], i) => ({ project: project._id, number: i + 1, kind, text, keys: [lessonKey(text)], words: wordsIn(text), files, task_kinds: ["feat"], repeats: LESSONS.length - i, last_seen_at: at(i), status: i === 3 ? "archived" : "active", created_at: at(i), updated_at: at(i) })));
+  await insert(LessonEvidence, lessons.flatMap((l, i) => tasks.slice(0, l.repeats).map((t, n) => ({ project: project._id, task: t._id, lesson: l._id, source: l.kind, ref: `demo:${i}:${n}`, note: LESSONS[i][2] ?? undefined, created_at: at(i + n) }))));
+}
+
 async function addAgents(project, tasks, now) {
   const sessions = AGENTS.map((client, i) => ({ _id: `demo-${project._id}-${i}`, client, host: "demo-pc", pid: 1000 + i, project: project._id, task: tasks[i]._id, last_seen_at: new Date(now - i * 5 * HOUR), ...(i && { ended_at: new Date(now - i * 5 * HOUR) }), created_at: new Date(now - (i * 5 + 3) * HOUR), updated_at: new Date(now - i * 5 * HOUR) }));
   await insert(AgentSession, sessions);
@@ -100,11 +114,12 @@ async function addIncidents(project, tasks, now) {
 export async function seed(now = Date.now()) {
   const names = ["shop", "billing"];
   const created_at = new Date(now - 60 * 24 * HOUR);
-  const projects = await insert(Project, names.map((name) => ({ key: `github.com/example/${name}`, name, base_branch: "main", test_command: "npm test", protected_branches: ["main"], discord: { enabled: true }, task_seq: 30, created_at, updated_at: created_at })));
+  const projects = await insert(Project, names.map((name) => ({ key: `github.com/example/${name}`, name, base_branch: "main", test_command: "npm test", protected_branches: ["main"], discord: { enabled: true }, task_seq: 30, lesson_seq: LESSONS.length, created_at, updated_at: created_at })));
   for (const [i, project] of projects.entries()) {
     const tasks = await addTasks(project, `https://github.com/example/${names[i]}`, i ? 12 : 30, now);
     await addAgents(project, tasks, now);
     await addIncidents(project, tasks, now);
+    await addLessons(project, tasks, now);
   }
   const repo = WebhookEvent.schema.path("repo") && { repo: projects[0].key }; // a field the webhook server needs
   await insert(WebhookEvent, ["processed", "ignored", "failed", "processed"].map((status, i) => ({ delivery_id: `demo-${i}`, event: i % 2 ? "issues" : "pull_request", ...repo, status, ...(status === "failed" && { last_error: "Demo error" }), created_at: new Date(now - i * HOUR), updated_at: new Date(now - i * HOUR) })));

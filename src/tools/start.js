@@ -14,6 +14,7 @@ import { checkRoom, claimLimit, claimTask, releaseTask } from "../services/claim
 import { deliver } from "../services/notifications.js";
 import { adopt } from "../services/links.js";
 import { rememberRequirements } from "../services/memory.js";
+import { linesForTask } from "../services/show-lessons.js";
 import { runOnce } from "../services/operations.js";
 import { openProject } from "../services/projects.js";
 import { createTask, record, transition } from "../services/tasks.js";
@@ -161,6 +162,7 @@ export async function handler(input, meta, checkLinks) {
       `- Discord: ${discord}`,
       ...notes.map((n) => `- Note: ${n}`),
       ...(elsewhere ? [`\n👉 Saara kaam is folder mein karo: ${place}\nHar task-bot tool ko project_dir: "${place}" do. Pehle wale folder ki branch aur files nahi chheri gayin.\nDependencies wahan install NAHI hain: pehle install karo (e.g. npm install).`] : []),
+      ...(await linesForTask(task)),
       "\nAb is branch par kaam karo. Bare steps ke baad update_task, aur mukammal hone par finish_task chalao.",
     ].join("\n");
   }).catch(async (e) => {

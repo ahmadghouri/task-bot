@@ -23,6 +23,7 @@ import * as projectContext from "./src/tools/project-context.js";
 import * as find from "./src/tools/find.js";
 import * as taskContext from "./src/tools/task-context.js";
 import * as memory from "./src/tools/memory.js";
+import * as recordLesson from "./src/tools/record-lesson.js";
 import * as subtask from "./src/tools/subtask.js";
 import * as blocker from "./src/tools/blocker.js";
 import * as reportTests from "./src/tools/report-tests.js";
@@ -34,7 +35,7 @@ const server = new McpServer({ name: "task-bot", version: VERSION });
 
 const tools = [
   start, next, update, finish, resume, status, setup, checks, cleanup, reports.daily, reports.weekly,
-  projectContext, find, taskContext, memory, subtask, blocker, reportTests,
+  projectContext, find, taskContext, memory, recordLesson, subtask, blocker, reportTests,
   claims.claim, claims.release, runs.request, runs.status, runs.stop,
   team.start, team.join, team.review,
 ];

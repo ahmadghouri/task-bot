@@ -12,6 +12,7 @@ export const Project = define("Project", "projects", {
   discord: { enabled: { type: Boolean, default: false } }, // the webhook URL itself stays in .env
   task_seq: { type: Number, default: 0 },
   claim_seq: Number, // +1 on every claim, so claims of one project cannot overlap
+  lesson_seq: Number, // last number given to a lesson
   polled_at: Date, // services/poll.js
   summary_day: String, // YYYY-MM-DD of the last morning summary
   legacy_imported_at: Date,
