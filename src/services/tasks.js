@@ -11,8 +11,9 @@ import { queueCard } from "./notifications.js";
 const duplicate = () => new BotError("DUPLICATE_TASK", "Isi title, issue ya branch ka task pehle se chal raha hai. resume_task chalao.");
 
 // The task, its history and its Discord message are saved together or not at all.
-async function saveChange(session, task, { type, from, to, note, notify, card }) {
+async function saveChange(session, task, { type, from, to, note, notify, card, also }) {
   const ids = { project: task.project, task: task._id, seq: task.version };
+  await also?.(session); // records that must be saved with the change
   await TaskEvent.create([{ ...ids, type, from, to, note: note && redact(note).slice(0, 5000) }], { session });
   if (!notify && !card) return;
   const project = await Project.findById(task.project).select("name").session(session).lean();
@@ -55,14 +56,14 @@ async function change(task, filter, update, event) {
 const seen = (task, exact) => (exact ? { version: task.version } : {});
 
 // Compare-and-set: succeeds only if the status is still the one the caller saw.
-export function transition(task, to, { set, unset, inc, note, notify, exact } = {}) {
+export function transition(task, to, { set, unset, inc, note, notify, exact, also } = {}) {
   if (!canMove(task.status, to)) throw new BotError("INVALID_TRANSITION", `TB-${task.number} '${task.status}' se '${to}' nahi ho sakta.`);
   const update = { $set: { ...set, status: to, active: isActive(to) }, ...(unset && { $unset: unset }), ...(inc && { $inc: inc }) };
-  return change(task, { status: task.status, ...seen(task, exact) }, update, { type: "status", from: task.status, to, note, notify });
+  return change(task, { status: task.status, ...seen(task, exact) }, update, { type: "status", from: task.status, to, note, notify, also });
 }
 
 // when: extra condition on the stored task; STALE_TASK if it no longer holds.
-export const record = (task, { type = "progress", set = {}, unset, note, notify, exact, when = {} } = {}) =>
-  change(task, { ...seen(task, exact), ...when }, { $set: set, ...(unset && { $unset: unset }) }, { type, note, notify });
+export const record = (task, { type = "progress", set = {}, unset, note, notify, exact, when = {}, also } = {}) =>
+  change(task, { ...seen(task, exact), ...when }, { $set: set, ...(unset && { $unset: unset }) }, { type, note, notify, also });
 
 export const advance = (task, to, options) => (task.status === to ? record(task, options) : transition(task, to, options));

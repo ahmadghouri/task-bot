@@ -53,6 +53,11 @@ function prChanges(task, pr, url) {
   if (review !== (task.review || "none")) set.review = review;
   const ci = ciOf(pr, task.ci);
   if (ci?.state !== task.ci?.state || ci?.sha !== task.ci?.sha) set.ci = ci;
+  // Someone pushed after the agent review of the PR's head (services/team.js).
+  if (task.team?.pushed && pr.headRefOid) {
+    const stale = pr.headRefOid !== task.team.commit;
+    if (stale !== Boolean(task.team.stale)) set.team = { ...task.team, stale };
+  }
   return set;
 }
 

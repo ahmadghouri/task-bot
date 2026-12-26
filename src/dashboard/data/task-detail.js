@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isActive } from "../../domain/status.js";
 import { Operation, Project } from "../../models/index.js";
 import { blockedReason, statesAt } from "../../repositories/events.js";
+import { teamDetail } from "./task-detail-team.js";
 import { linkedTasks, notifications } from "./task-detail-related.js";
 import { bool, idParam, iso, MAX_MS, multiline, num, ofTask, openTask, span, text, webUrl } from "./task-detail-shared.js";
 
@@ -11,7 +12,7 @@ export { taskHistory, taskHistoryParams, taskMemory, taskMemoryParams, taskTestR
 export const taskDetailParams = z.strictObject({ id: idParam });
 
 const FIELDS = "project number title description checklist checklist_done kind priority labels agent status active issue issue_url issue_state branch base " +
-  "pr_url pr_draft pr_state tests_verified review ci reopened parent depends_on created_at updated_at started_at finished_at merged_at completed_at";
+  "pr_url pr_draft pr_state tests_verified review ci team reopened parent depends_on created_at updated_at started_at finished_at merged_at completed_at";
 const MAX_TEXT = 20_000;
 const MAX_ITEMS = 100;
 const MAX_ERRORS = 20;
@@ -56,8 +57,8 @@ async function findErrors(task) {
 export async function taskDetail(access, params) {
   const { task: t } = await openTask(access, taskDetailParams, params, FIELDS);
   const now = new Date();
-  const [project, states, errors, discord, links] = await Promise.all([
-    Project.findById(t.project).select("name key").maxTimeMS(MAX_MS).lean(), statesAt([t._id], ALWAYS), findErrors(t), notifications(t), linkedTasks(t, access.projects),
+  const [project, states, errors, discord, links, team] = await Promise.all([
+    Project.findById(t.project).select("name key").maxTimeMS(MAX_MS).lean(), statesAt([t._id], ALWAYS), findErrors(t), notifications(t), linkedTasks(t, access.projects), teamDetail(t, access.projects),
   ]);
   const state = states.get(String(t._id));
   const blocked = t.status === "blocked" && state ? await blockedReason(t._id, state.seq, ALWAYS) : null;
@@ -95,6 +96,7 @@ export async function taskDetail(access, params) {
     completed_at: iso(t.completed_at),
     durations: durations(t, state, now),
     ...links, // parent, depends_on, subtasks
+    team, // null without start_team
     operation_errors: errors,
     notifications: discord,
     token_usage: null, // Task Bot does not record it

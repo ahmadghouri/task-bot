@@ -14,3 +14,4 @@ Is project mein `task-bot` MCP server ke tools se kaam hota hai:
 10. Kai agents hon to `claim_task` agla tayyar subtask deta hai, `release_task` chhorta hai. `CLAIMED` aaye to user se poocho; `takeover: true` sirf user ke saaf kehne par.
 11. `task-bot` ke tools is session mein na hon to code ka kaam shuru mat karo, user ko batao.
 12. "agla task uthao" par `next_task`. UI badle to `finish_task` ko `screenshots` do, sirf demo data wali.
+13. Team (`start_team`, `join_team`, `submit_review`) sirf jab user kahe ya project mein `require_review` on ho. Apna kaam khud approve mat karo, aur kisi doosre agent ka naam mat do.
