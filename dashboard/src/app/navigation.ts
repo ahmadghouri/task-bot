@@ -9,6 +9,7 @@ import {
   FolderGit2Icon,
   GitPullRequestIcon,
   HouseIcon,
+  LightbulbIcon,
   ListTodoIcon,
   SettingsIcon,
   ScrollTextIcon,
@@ -74,6 +75,14 @@ export const PAGES: AppPage[] = [
     title: "Project",
     icon: FolderGit2Icon,
     component: page(() => import("@/features/projects/page"), "ProjectPage"),
+  },
+  {
+    path: "/lessons",
+    title: "Lessons",
+    group: "Main",
+    icon: LightbulbIcon,
+    ownerOnly: true,
+    component: page(() => import("@/features/lessons/page"), "LessonsPage"),
   },
   {
     path: "/integrations",

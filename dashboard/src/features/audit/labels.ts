@@ -18,6 +18,7 @@ const ACTIONS: Record<string, string> = {
   get_task_context: "Read task context",
   get_project_context: "Read project context",
   save_task_memory: "Save task memory",
+  record_lesson: "Record lesson",
   run_task_checks: "Run checks",
   report_tests: "Report test results",
   setup_project: "Set up project",
@@ -38,6 +39,7 @@ const ACTIONS: Record<string, string> = {
 const GROUPS: Option[] = [
   { value: "discord:/", label: "Discord commands" },
   { value: "dashboard:user.", label: "User account changes" },
+  { value: "dashboard:lesson.", label: "Lesson changes" },
   { value: "dashboard:GET", label: "Refused dashboard views" },
   { value: "dashboard:PATCH", label: "Refused dashboard changes" },
 ]
@@ -72,13 +74,20 @@ function userChange(action: string) {
   }
 }
 
+const LESSON_CHANGES: Record<string, string> = { edit: "edited", archive: "archived", restore: "restored" }
+
+function lessonChange(action: string) {
+  const [, change, name] = action.match(/^dashboard:lesson\.([a-z]+)=(L\d+)$/) ?? []
+  return Object.hasOwn(LESSON_CHANGES, change ?? "") ? `Lesson ${name} ${LESSON_CHANGES[change]}` : null
+}
+
 // null: there is no name for this action, so it is shown as it was recorded.
 export function actionLabel(action: string): string | null {
   if (Object.hasOwn(ACTIONS, action)) return ACTIONS[action]
   if (action.startsWith("discord:/")) return `Discord command ${action.slice("discord:".length)}`
   if (action.startsWith("dashboard:GET ")) return "Dashboard view refused"
   if (action.startsWith("dashboard:PATCH ")) return "Dashboard change refused"
-  return userChange(action)
+  return userChange(action) ?? lessonChange(action)
 }
 
 const SYSTEM_ACTORS: Record<string, string> = {
