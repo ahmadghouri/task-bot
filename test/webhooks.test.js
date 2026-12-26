@@ -30,6 +30,7 @@ async function setup(t, { status = "review", pr = {}, card = false, ...fields } 
     d.issues.push({ number: id, state: "OPEN", updatedAt: "2026-01-01T00:00:00Z" });
     d.prs.push({ url, head: branch, state: "OPEN", isDraft: false, headRefOid: "a".repeat(40), updatedAt: "2026-01-01T00:00:00Z", reviews: [], statusCheckRollup: [], ...pr });
     d.fail = {};
+    d.discord.status = 0; // a failed test must not take the next ones with it
   });
   const project = await Project.create({ key: `github.com/${repo}`, name: "demo" });
   const task = await createTask(project, {
@@ -320,6 +321,9 @@ test("crash after receiving, or in the middle of the work: the next start finish
   assert.equal((await x.now()).status, "merged");
   assert.equal(x.sent().length, 1);
   assert.equal((await event(claimed.delivery_id)).status, "received", "still claimed by another process");
+  // Its worker may still be in the first round and would deliver the messages of the next test. The next setup starts one without a worker.
+  await app.close();
+  app = undefined;
 });
 test("card: many changes during an outage become one edit with the last state", async (t) => {
   const x = await setup(t, { card: true, status: "in_progress", pr_url: undefined });
