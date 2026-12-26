@@ -16,6 +16,7 @@ import { NextStepCard } from "./next-step-card"
 import { NotificationsCard } from "./notifications-card"
 import { Problems } from "./problems"
 import { RelatedCard } from "./related-card"
+import { TeamCard } from "./team-card"
 import { TestRunsTab } from "./test-runs-tab"
 import type { TaskDetail } from "./types"
 import { useTaskTabs } from "./use-task-tabs"
@@ -32,6 +33,7 @@ export function TaskView({ task }: { task: TaskDetail }) {
         <DescriptionCard task={task} />
         <ChecklistCard task={task} />
       </div>
+      {task.team && <TeamCard team={task.team} />}
       <RelatedCard task={task} />
       <Collapsible className="group/details flex flex-col gap-4">
         <CollapsibleTrigger asChild>
