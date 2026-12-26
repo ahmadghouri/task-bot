@@ -26,6 +26,12 @@ AI agent (Claude Code / Codex / Cursor) ko task do → bot GitHub issue + branch
 | `request_run` | Local runner se kaam ki darkhwast. Kuch chalata nahi: user apne terminal mein manzoor karta hai ([docs/RUNNER.md](docs/RUNNER.md)) |
 | `run_status` | Runner ki halat, runs ki list, badli hui files aur nateeja |
 | `stop_run` | Run ya us ki darkhwast foran roko |
+| `start_team` | Task par coder, tester aur reviewer ki team. Tester ko apni branch aur folder milta hai. Bot khud koi agent shuru nahi karta ([docs/TEAM.md](docs/TEAM.md)) |
+| `join_team` | Apna role lo: us ka kaam, qaide, aur reviewer ke liye exact commit |
+| `submit_review` | `approve` ya `changes_requested`, sirf usi commit ke liye. Merge nahi karta |
+| `record_lesson` | Is task se seekhi hui baat poore project ke liye likho (evidence lazmi). Check, bug, blocker aur review ke sabaq bot khud uthata hai ([docs/LESSONS.md](docs/LESSONS.md)) |
+| `ci_status` | PR ke CI ka taaza nateeja, fail ho to log ka aakhri hissa ([docs/CI.md](docs/CI.md)) |
+| `setup_ci` | Project ke liye GitHub Actions workflow ka preview; `write: true` par task branch mein file. Maujooda workflow kabhi nahi badalta |
 | `get_daily_report`, `get_weekly_report` | Client ko bhejne layak English report: mukammal, chalta aur ruka hua kaam, PRs, tests, waqt |
 
 Upar ke naye tools (`get_project_context` se `report_tests` tak) ka jawab text ke saath `structuredContent` (JSON) mein bhi aata hai.
@@ -81,6 +87,8 @@ Ye `CLAUDE.local.md`, `AGENTS.md`, `.taskbot.json`, Claude hook aur pre-push hoo
 - `checks`: `setup_project` khud dhoond kar likhta hai. Purana `test_command` bhi chalta hai.
 - `setup_command`: set ho to bot fail hone wala check base branch par bhi chala kar batata hai ke failure naya hai ya pehle se tha.
 - `allow_failures`: user ki ijazat, wajah aur aakhri tareekh ke saath.
+- `require_review` (default `false`): agent review ke approval ke baghair PR draft rehta hai. `max_review_rounds` default 3.
+- `require_ci` (default `false`): `true` ya checks ke naam, e.g. `["ci"]`. CI pass hone tak bot PR ko merge ke liye tayyar nahi kehta. Asli taala GitHub ki branch protection hai.
 
 ## Kai agents ek saath
 
@@ -93,6 +101,7 @@ Ek task par ek waqt mein ek agent: `start_task`, `resume_task` aur `claim_task` 
 | Command | Kaam | Tareeqa |
 |---|---|---|
 | `npm run server` | GitHub webhooks: PR merge, review, CI aur issue band hone par task aur Discord card foran update | [docs/WEBHOOKS.md](docs/WEBHOOKS.md) |
+| `npm run server` + `INCIDENT_SECRET_...` | App ki error khud bug ticket ban jati hai; dobara aaye to sirf ginti, fix ke baad wapas aaye to naya task | [docs/INCIDENTS.md](docs/INCIDENTS.md) |
 | `npm run discord-bot` | Discord commands: `/tasks /status /blocked /review /today /weekly /resume`. Sirf dekhne ke liye, sirf ijazat wale users aur channels | [docs/DISCORD_BOT.md](docs/DISCORD_BOT.md) |
 | `npm run report -- daily` | Terminal se report. `weekly`, `--date`, `--project`, `--all` bhi | |
 | `npm run dashboard` | Browser mein dashboard: projects, tasks, board, PRs, checks, analytics, errors, reports, users, audit log. Pehle `npm run dashboard:build` aur `npm run dashboard:user -- email --role owner` | [docs/DASHBOARD.md](docs/DASHBOARD.md) |

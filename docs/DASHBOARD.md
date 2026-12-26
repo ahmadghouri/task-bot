@@ -36,7 +36,7 @@ Phir browser mein `http://127.0.0.1:4781`. Band karne ke liye `Ctrl+C`.
 |---|---|
 | `viewer` | Sirf un projects ka data jo owner ne diye |
 | `member` | Abhi viewer jitna hi. Aage ke kaam ke liye rakha hai |
-| `owner` | Sab projects, plus Users, Audit log, Discord and settings aur webhook errors |
+| `owner` | Sab projects, plus Lessons, Users, Audit log, Discord and settings aur webhook errors |
 
 - Naya user: `npm run dashboard:user -- email@example.com --role viewer`. Phir owner **Users** page se us ke projects chune. Tab tak usay kuch nazar nahi aata.
 - Password bhool gaye: wahi command baghair `--role`. Us user ke sab purane login khatam ho jate hain.

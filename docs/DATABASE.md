@@ -22,6 +22,13 @@ Har repo ki `.git/taskbot-state.json` mein tasks aur Discord queue, lock files k
 | `task_memory` | Agents ke notes: kind, text, kis ne, kis commit par | task + seq | start, save_task_memory, report_blocker |
 | `agent_runs` | Runner ki darkhwast, manzoori (hash), halat, nateeja. Raw output save nahi hota | Zinda run per task; `slot` | request_run, stop_run, approve-run, runner |
 | `runners` | Runner ka heartbeat, har PC ka ek | `_id` (PC ka naam) | runner |
+| `teams` | Har task ki ek team: naam aur roles (30 tak), tester ka subtask, review rounds | task | start_team, join_team, submit_review |
+| `task_reviews` | Agent reviews: commit, verdict, findings (30 tak), reviewer, `same_session`. Sirf add hoti hai, 60 per task | task + seq | submit_review |
+| `lessons` | Project ke sabaq: text, kind, files, words, repeats, status, history | project + number; project + keys | finish, background job, record_lesson, Lessons page |
+| `lesson_evidence` | Har sabaq ka saboot: task, source, ref, note, commit, kis agent ne | project + ref | wahi |
+| `incident_events` | App ki report, safai ke baad: type, message, stack, environment, release, route, count. Har incident ki 10 nayi, 30 din | project + event_id | Webhook server |
+| `incidents` | Ek error: fingerprint, message, frames, state (open/resolved/ignored), ginti, task, purane tasks. Ticket na ho to 90 din baad delete; aise 2000 per project | project + fingerprint | Webhook server, dashboard |
+| `incident_states` | Per project: ticket ka lease, roke hue tickets, khulase ka waqt | project | Webhook server |
 | `users` | Dashboard ke users: role, allowed projects, password ka sirf hash | `email` | `npm run dashboard:user`, Users page |
 | `dashboard_sessions` | Dashboard ke login (token ka sirf hash), expiry par khud mit-te hain | `token_hash` | Dashboard |
 
@@ -53,6 +60,13 @@ backlog → planning → in_progress → testing → review → merged → compl
 - Branch base se banti hai, parent ki branch se nahi: parent ka un-merged kaam us mein nahi hota.
 - Chakkar (parent apne subtask ka intezar karta hai, is liye subtask us par depend nahi kar sakta) issue banne se pehle ruk jata hai. 5 darjon tak.
 - Adhoori dependency par sirf warning (create_subtask, resume_task, get_task_context). `finish_task` nahi rokta.
+
+## v2.12 ke naye fields
+
+- `tasks.team`: Discord card ke liye team ka khulasa. `tasks.lessons_at`: merge ke baad sabaq dekh liye gaye. `tasks.import_key` = `incident:<id>:<round>` jab task error se bana ho.
+- `tasks.ci`: `state` (pending/passed/failed/none/unknown), `sha`, `failed[]` {name, url} (10 tak), `missing[]`. Log kabhi save nahi hota.
+- `projects.ci_required`: `.taskbot.json` ke `require_ci` ki copy; na ho = band, `[]` = koi bhi CI. `projects.lesson_seq`: aakhri sabaq number.
+- `audit_logs`: `dashboard:lesson.*` aur `dashboard:incident.*` owner ki tabdeeliyan.
 
 ## Kaise mehfooz hai
 
