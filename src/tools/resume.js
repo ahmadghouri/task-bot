@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import { z } from "zod";
+import { ciLine } from "../ci/report.js";
 import { KIND_NAMES } from "../domain/kinds.js";
+import { waitsForCi } from "../domain/pull-request.js";
 import { isOpen } from "../domain/ready.js";
 import { BotError } from "../errors.js";
 import { ghRetry, git } from "../exec.js";
@@ -128,6 +130,8 @@ export async function handler({ project_dir, branch: wanted, reopen, checkout_he
     const warning = task.base && (await conflictNote(place, task));
     if (warning) notes.push(warning);
   }
+
+  if (task.active && (task.ci?.state === "failed" || waitsForCi(task, project))) notes.push(`CI: ${ciLine(task, project)}`);
 
   const memory = task.active && task.status !== "planning" ? await takeOver(repo, task, meta) : [];
 

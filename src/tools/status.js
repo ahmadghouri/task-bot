@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CI, REVIEW } from "../cards/task-card.js";
+import { waitsForCi } from "../domain/pull-request.js";
 import { hasOwnWorktree } from "../git/worktrees.js";
 import { currentBranch } from "../repo.js";
 import { countPending, lastFailed } from "../repositories/notifications.js";
@@ -15,12 +16,13 @@ export const config = {
   inputSchema: { project_dir: projectDir, page: z.number().int().min(1).default(1).describe("20 tasks fi page") },
 };
 
+const waiting = (t, project) => (waitsForCi(t, project) ? " ⏳ CI pass hone tak merge nahi" : "");
 const github = (t) => (t.active ? `${REVIEW[t.review] ? ` Review: ${REVIEW[t.review]}` : ""}${t.ci ? ` CI: ${CI[t.ci.state]}` : ""}` : "");
 
-function line(t, current) {
+function line(t, current, project) {
   const from = t.started_at || t.created_at;
   const time = humanDuration((t.finished_at || Date.now()) - from);
-  return `${t.branch === current ? "👉" : "  "} TB-${t.number} #${t.issue ?? "-"} [${t.status}${t.pr_draft && t.active ? ", draft" : ""}] ${t.title} (${t.branch ?? "branch nahi bani"}) ⏱️ ${time}${t.pr_url ? " PR: " + t.pr_url : ""}${github(t)}${hasOwnWorktree(t) ? `\n     📁 ${t.worktree}` : ""}`;
+  return `${t.branch === current ? "👉" : "  "} TB-${t.number} #${t.issue ?? "-"} [${t.status}${t.pr_draft && t.active ? ", draft" : ""}] ${t.title} (${t.branch ?? "branch nahi bani"}) ⏱️ ${time}${t.pr_url ? " PR: " + t.pr_url : ""}${github(t)}${waiting(t, project)}${hasOwnWorktree(t) ? `\n     📁 ${t.worktree}` : ""}`;
 }
 
 export async function handler({ project_dir, page }, meta) {
@@ -29,7 +31,7 @@ export async function handler({ project_dir, page }, meta) {
   const notes = await syncMerged(ctx);
   const current = await currentBranch(ctx.repo);
   const [{ tasks, total, pages }, queued, failed] = await Promise.all([listTasks(project, page), countPending({ project }), lastFailed(project)]);
-  const out = [`Current branch: ${current}`, "", ...(tasks.length ? tasks.map((t) => line(t, current)) : ["Koi task record nahi."])];
+  const out = [`Current branch: ${current}`, "", ...(tasks.length ? tasks.map((t) => line(t, current, ctx.project)) : ["Koi task record nahi."])];
   if (pages > 1) out.push("", `Page ${page}/${pages}, kul ${total} tasks`);
   if (notes.length) out.push("", `Sync: ${notes.join("; ")}`);
   if (queued) out.push("", `⏳ ${queued} Discord message queue mein`);

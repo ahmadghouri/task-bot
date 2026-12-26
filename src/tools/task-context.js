@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ciLine } from "../ci/report.js";
 import { MAX_STORED, MEMORY, MEMORY_KINDS } from "../domain/memory.js";
 import { changedFiles, compareCommits } from "../git/branch.js";
 import { withState } from "../memory/plan.js";
@@ -90,6 +91,7 @@ export async function handler({ kind, ...where }, meta) {
     task: {
       number: task.number, title: task.title, status: task.status, active: task.active, kind: task.kind, priority: task.priority, agent: task.agent, client: task.client ?? null,
       issue: task.issue ?? null, issue_url: task.issue_url ?? null, branch: task.branch ?? null, base: task.base ?? null, pr_url: task.pr_url ?? null, pr_draft: task.pr_draft ?? null, tests_verified: task.tests_verified ?? null,
+      ci: task.ci ?? null,
     },
     check: { ...check, dirty: check.dirty.slice(0, MAX_LINES), dirty_total: check.dirty.length, matches: check.differences.length === 0 },
     memory: memory.flatMap((m) => m.shown), memory_total: all.length,
@@ -106,6 +108,7 @@ export async function handler({ kind, ...where }, meta) {
     `- Branch: ${task.branch ?? "nahi bani"}${task.base ? ` (base: ${task.base})` : ""}`,
     ...(check.place ? [`- Folder: ${check.place}`] : []),
     `- PR: ${task.pr_url ? `${task.pr_url}${task.pr_draft ? " (draft)" : ""}` : "abhi nahi"}`,
+    ...(task.pr_url && task.active ? [`- CI: ${ciLine(task, ctx.project)}`] : []),
     ...(data.parent ? [`- Parent: ${refLine(data.parent)}`] : []),
     ...data.subtasks.map((s) => `- Subtask: ${refLine(s)}`),
     ...warnings.map((w) => `- Dependency: ⚠️ ${w}`),

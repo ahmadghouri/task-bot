@@ -4,6 +4,14 @@ import { define, lease, ObjectId, project, Schema } from "./shared.js";
 
 const whenActive = (extra) => ({ unique: true, partialFilterExpression: { active: true, ...extra } });
 
+// The checks of the PR's head commit, as last seen on GitHub (domain/pull-request.js). Never log output.
+const ciResult = new Schema({
+  state: { type: String, enum: ["pending", "passed", "failed", "none", "unknown"], required: true },
+  sha: { type: String, required: true },
+  failed: { type: [new Schema({ name: { type: String, maxlength: 200 }, url: { type: String, maxlength: 500 } }, { _id: false })], default: undefined }, // at most 10
+  missing: { type: [String], default: undefined }, // checks the project requires that have not succeeded yet
+}, { _id: false });
+
 export const Task = define("Task", "tasks", {
   project,
   number: { type: Number, required: true }, // TB-<number>, unique in the project
@@ -32,7 +40,7 @@ export const Task = define("Task", "tasks", {
   pr_state: { type: String, enum: ["OPEN", "CLOSED", "MERGED"] }, // as last seen on GitHub
   issue_state: { type: String, enum: ["OPEN", "CLOSED"] },
   review: { type: String, enum: ["none", "approved", "changes_requested"] },
-  ci: { type: new Schema({ state: { type: String, enum: ["pending", "passed", "failed"], required: true }, sha: { type: String, required: true } }, { _id: false }) },
+  ci: { type: ciResult },
   tests_verified: Boolean,
   tests_summary: { type: String, maxlength: 1024 }, // one line per check, never command output
   reopened: { type: Number, default: 0 },

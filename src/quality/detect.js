@@ -26,13 +26,13 @@ function reader(dir) {
   return { has, text };
 }
 
-function packageManager(pkg, has) {
+function packageManager(pkg, has, inherited) {
   const named = String(pkg.packageManager || "").match(/^(npm|pnpm|yarn|bun)@/)?.[1];
   if (named) return named;
   if (has("pnpm-lock.yaml")) return "pnpm";
   if (has("yarn.lock")) return "yarn";
   if (has("bun.lock") || has("bun.lockb")) return "bun";
-  return "npm";
+  return inherited || "npm";
 }
 
 // Follows "npm run other" and pre/post scripts, so a fixer cannot hide behind another name.
@@ -48,7 +48,7 @@ function isSafe(scripts, name, seen = new Set()) {
 // A "solution" tsconfig lists no files itself, so plain tsc would pass without checking anything.
 const checksNothing = (tsconfig) => /"references"\s*:/.test(tsconfig) && /"files"\s*:\s*\[\s*\]/.test(tsconfig);
 
-function node(dir, { has, text }) {
+function node(dir, { has, text }, inherited) {
   if (!has("package.json")) return null;
   let pkg;
   try {
@@ -57,7 +57,7 @@ function node(dir, { has, text }) {
     return {}; // broken package.json: nothing can be proposed
   }
   const scripts = pkg.scripts || {};
-  const pm = packageManager(pkg, has);
+  const pm = packageManager(pkg, has, inherited);
   const usable = (n) => typeof scripts[n] === "string" && scripts[n].trim() && !/no test specified/i.test(scripts[n]) && isSafe(scripts, n);
   const out = {};
   for (const check of CHECKS) {
@@ -101,9 +101,10 @@ function rust(dir, { has }) {
   return { ...(clippy && { lint: "cargo clippy -- -D warnings" }), typecheck: "cargo check", test: "cargo test", build: "cargo build" };
 }
 
-export function detect(dir) {
+// packageManager: used by a workspace member, which has no lockfile of its own. only: a single stack.
+export function detect(dir, { packageManager: inherited, only } = {}) {
   const files = reader(dir);
-  const found = Object.entries({ node, python, go, rust }).map(([name, fn]) => [name, fn(dir, files)]).filter(([, checks]) => checks);
+  const found = Object.entries({ node, python, go, rust }).filter(([name]) => !only || name === only).map(([name, fn]) => [name, fn(dir, files, inherited)]).filter(([, checks]) => checks);
   const checks = {};
   for (const c of CHECKS) {
     const commands = found.map(([, f]) => f[c]).filter(Boolean); // a mixed repo runs all of them
