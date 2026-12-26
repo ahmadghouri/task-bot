@@ -12,6 +12,7 @@ import { assertClean, baseBranch, currentBranch } from "../repo.js";
 import { findByBranch, findById } from "../repositories/tasks.js";
 import { checkClaim, claimLimit, claimTask } from "../services/claims.js";
 import { openProject } from "../services/projects.js";
+import { linesForTask } from "../services/show-lessons.js";
 import { createTask, record, transition } from "../services/tasks.js";
 import { syncMerged } from "../sync.js";
 import { humanDuration } from "../util.js";
@@ -145,6 +146,7 @@ export async function handler({ project_dir, branch: wanted, reopen, checkout_he
     `- Uncommitted changes: ${changes ? "HAAN:\n" + changes : "nahi"}`,
     ...notes.map((n) => `- Note: ${n}`),
     ...memory,
+    ...(isOpen(task) ? await linesForTask(task, place) : []),
     `\n👉 ${nextStep(task, left)}`,
   ].join("\n");
 }

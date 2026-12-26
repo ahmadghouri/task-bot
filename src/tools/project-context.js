@@ -10,6 +10,7 @@ import { redact } from "../redact.js";
 import { baseBranch, CONFIG_FILE, currentBranch, projectConfig } from "../repo.js";
 import { clean } from "../reports/text.js";
 import { openProject } from "../services/projects.js";
+import { lessonLines, lessonsOfProject } from "../services/show-lessons.js";
 import { projectDir } from "./common.js";
 
 export const name = "get_project_context";
@@ -38,9 +39,9 @@ async function attempt(fn) {
 export async function handler({ project_dir }, meta) {
   const { repo, project } = await openProject(project_dir, meta);
   const active = { project: project._id, active: true };
-  const [branch, base, quality, tasks, total] = await Promise.all([
+  const [branch, base, quality, tasks, total, learned] = await Promise.all([
     currentBranch(repo), attempt(() => baseBranch(repo)), attempt(() => qualityConfig(projectConfig(repo))),
-    Task.find(active).select("number title status agent issue branch pr_url").sort({ updated_at: -1 }).limit(MAX_TASKS).lean(), Task.countDocuments(active),
+    Task.find(active).select("number title status agent issue branch pr_url").sort({ updated_at: -1 }).limit(MAX_TASKS).lean(), Task.countDocuments(active), lessonsOfProject(project._id),
   ]);
   const { stack } = detect(repo.root);
   const checks = redact(quality.value?.checks || {});
@@ -51,7 +52,7 @@ export async function handler({ project_dir }, meta) {
   const data = {
     repository: project.key.startsWith("local:") ? project.name : project.key, // a local key is a folder path
     base_branch: base.value ?? null, current_branch: branch, stack, checks, test_check_set: Boolean(checks.test),
-    instruction_files: files, discord_configured: discord, active_tasks: list, active_total: total, problems,
+    instruction_files: files, discord_configured: discord, active_tasks: list, active_total: total, problems, lessons: learned.lessons, lessons_total: learned.total,
   };
   return {
     text: [
@@ -67,6 +68,7 @@ export async function handler({ project_dir }, meta) {
       `\nChalte tasks (${total}):`,
       ...(list.length ? list.map((t) => `- TB-${t.task} #${t.issue ?? "-"} [${t.status}] ${t.title} (${t.branch ?? "branch nahi bani"}, ${t.agent})`) : ["- koi nahi"]),
       ...(total > list.length ? [`- … aur ${total - list.length} (task_status dekho)`] : []),
+      ...lessonLines(learned.lessons, `Is project ke ${learned.total} sabaq mein se sab se zyada dekhe gaye`),
     ].join("\n"),
     data,
   };
