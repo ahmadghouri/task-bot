@@ -67,6 +67,8 @@ export const CI: Looks = {
   pending: { label: "CI running", variant: "outline", icon: ClockIcon },
   passed: { label: "CI passed", variant: "secondary", icon: CircleCheckIcon },
   failed: { label: "CI failed", variant: "destructive", icon: CircleXIcon },
+  none: { label: "No check ran", variant: "outline", icon: MinusIcon },
+  unknown: { label: "CI unknown", variant: "outline", icon: CircleHelpIcon },
 }
 
 export const CHECK: Looks = {

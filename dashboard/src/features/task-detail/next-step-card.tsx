@@ -28,6 +28,7 @@ export function NextStepCard({ task }: { task: TaskDetail }) {
     review: task.review,
     pr_url: url,
     reason: task.blocked_reason,
+    ci_waiting: task.ci_checks.waiting,
   })
   const { title, icon: Icon } = WHO[who]
   return (

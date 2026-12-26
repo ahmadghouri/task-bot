@@ -32,7 +32,11 @@ export const taskColumns: ColumnDef<TaskRow>[] = [
     header: "What next",
     className: "min-w-48 whitespace-normal",
     cell: ({ row: { original: task } }) => {
-      const { who, text } = nextStep({ ...task, pr_url: task.prUrl })
+      const { who, text } = nextStep({
+        ...task,
+        pr_url: task.prUrl,
+        ci_waiting: task.ciWaiting,
+      })
       return (
         <span className={who === "you" ? undefined : "text-muted-foreground"}>
           {text}

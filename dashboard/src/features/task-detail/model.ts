@@ -167,3 +167,14 @@ export const memoryState = (entry: MemoryEntry) =>
 
 export const isClosed = (entry: MemoryEntry) =>
   entry.state === "superseded" || entry.state === "resolved"
+
+const CI_NOTES: Record<string, string> = {
+  passed: "All checks of the newest commit passed.",
+  failed: "These checks failed. An agent can read why with the tool ci_status.",
+  pending: "The checks of the newest commit have not finished.",
+  unknown: "GitHub did not say how the checks went. This is not a pass.",
+}
+
+export const ciNote = ({ ci }: Pick<TaskDetail, "ci">) =>
+  CI_NOTES[ci?.state ?? ""] ??
+  "No check has run for this commit. This is not a pass."
