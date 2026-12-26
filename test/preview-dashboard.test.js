@@ -71,6 +71,8 @@ test("changed settings are pointed out, and problems say what to do", async (t) 
   await Task.updateOne({ _id: s.task._id }, { $set: { pr_state: "OPEN" }, $unset: { worktree: 1 } });
   const main = await s.get();
   assert.deepEqual([main.settings, main.problem.code], [null, "PREVIEW_NEEDS_WORKTREE"]);
+  set(undefined);
+  assert.equal((await s.get()).problem.code, "PREVIEW_NOT_CONFIGURED", "nothing to fix where previews are not used");
 });
 
 test("nobody but the owner sees or starts a preview", async (t) => {

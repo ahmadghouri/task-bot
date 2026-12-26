@@ -9,7 +9,7 @@ type Input = {
   pr_url?: string | null
   review?: string | null
   reason?: string | null
-  ci_waiting?: string | null // CI state while the project wants CI to pass first; null: nothing to wait for
+  ci_waiting?: string | null // why not to merge yet (mergeBlocker on the server): "agent_review" or a CI state
 }
 
 const you = (text: string): NextStep => ({ who: "you", text })
@@ -18,6 +18,10 @@ const nobody = (text: string): NextStep => ({ who: "nobody", text })
 
 function ciStep(state: string): NextStep {
   switch (state) {
+    case "agent_review":
+      return you(
+        "The agent review asked for changes. Ask the agent to continue."
+      )
     case "failed":
       return you("CI failed. Ask the agent to fix it before you merge.")
     case "pending":

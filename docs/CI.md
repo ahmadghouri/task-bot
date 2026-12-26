@@ -30,6 +30,8 @@ Dashboard: task ke page par **Checks on GitHub (CI)** card, aur board aur PR lis
 
 ### `require_ci` (user `.taskbot.json` mein likhe, default band)
 
+Is ke baghair bhi: CI fail ho to bot "merge karein" nahi kehta. Ye setting us se aage hai, yani nateeja aane ka intezar bhi.
+
 ```json
 { "require_ci": true }
 { "require_ci": ["checks", "e2e"] }

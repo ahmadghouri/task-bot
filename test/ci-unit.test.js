@@ -9,7 +9,7 @@ import { existingWorkflows } from "../src/ci/existing.js";
 import { excerpt, fenced } from "../src/ci/report.js";
 import { inspectStack } from "../src/ci/stack.js";
 import { buildWorkflow } from "../src/ci/workflow.js";
-import { ciOf, sameCi, waitsForCi } from "../src/domain/pull-request.js";
+import { ciOf, mergeBlocker, sameCi, waitsForCi } from "../src/domain/pull-request.js";
 import { BOT } from "./support/harness.mjs";
 
 const SHA = "a".repeat(40);
@@ -71,6 +71,13 @@ test("require_ci: off by default, a mistake is an error", () => {
   assert.equal(waitsForCi(task, { ci_required: [] }), "none");
   assert.equal(waitsForCi({ ...task, ci: { state: "failed" } }, { ci_required: [] }), "failed");
   for (const t of [{ ...task, ci: { state: "passed" } }, { ...task, active: false }, { active: true }]) assert.equal(waitsForCi(t, { ci_required: [] }), null);
+});
+
+test("nobody is told to merge after a failed CI or a review that asked for changes, also without require_ci", () => {
+  const task = { active: true, pr_url: "x" }, asked = { verdict: "changes_requested" };
+  const why = [task, { ...task, ci: { state: "failed" } }, { ...task, ci: { state: "pending" } }, { ...task, ci: { state: "passed" }, team: asked }, { ...task, team: { ...asked, stale: true } }, { ...task, team: { verdict: "approve" } }];
+  assert.deepEqual(why.map((t) => mergeBlocker(t, {})), [null, "failed", null, "agent_review", null, null]);
+  assert.equal(mergeBlocker(task, { ci_required: [] }), "none");
 });
 
 test("log excerpt: the error, without secrets, colours and clean-up, never too long", () => {

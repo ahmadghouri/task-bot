@@ -1,6 +1,6 @@
 // Main facts of one task, with its external errors and Discord state. The lists are in task-detail-lists.js.
 import { z } from "zod";
-import { waitsForCi } from "../../domain/pull-request.js";
+import { mergeBlocker } from "../../domain/pull-request.js";
 import { isActive } from "../../domain/status.js";
 import { Operation, Project } from "../../models/index.js";
 import { blockedReason, statesAt } from "../../repositories/events.js";
@@ -90,7 +90,7 @@ export async function taskDetail(access, params) {
     ci: text(t.ci?.state, 40) && { state: text(t.ci.state, 40), sha: text(t.ci.sha, 64) },
     ci_checks: {
       required: Boolean(project?.ci_required), // require_ci in .taskbot.json
-      waiting: waitsForCi(t, project),
+      waiting: mergeBlocker(t, project),
       failed: list(t.ci?.failed).map((c) => ({ name: text(c?.name, 200), url: webUrl(c?.url) })).filter((c) => c.name),
       missing: texts(t.ci?.missing, 200),
     },

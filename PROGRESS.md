@@ -175,6 +175,16 @@ Ek command mein naye project ka pura setup: templates copy, Claude hook (`.claud
 - Tests: poora suite 508 mein se 505 pass, nakli GitHub/Discord par. 1 fail test ke setup ki wajah se tha (do tests ka saanjha database), theek kiya. 2 waqt par tike purane tests the, alag se 3 dafa chalaye, har dafa pass. "New task" form farzi data par desktop aur phone par dekha
 - **Verify nahi hua:** asli GitHub par tasveer ka PR mein nazar aana, asli Discord par tasveer aur khulasa, asli Tailscale aur phone
 
+### v2.12 — Seekhna, team, preview, incidents, CI/CD
+- **Sabaq:** fail ho kar theek hue checks, hal hue bugs/blockers aur agent review ki baatein yaad, milte julte naye task par agent ko dikhti hain. Naya tool `record_lesson`, dashboard par "Lessons" page ([docs/LESSONS.md](docs/LESSONS.md))
+- **Team:** coder, tester (apni branch) aur reviewer (exact commit). `start_team`, `join_team`, `submit_review`; `require_review` on ho to approval ke baghair PR draft ([docs/TEAM.md](docs/TEAM.md))
+- **Preview:** PR ka app merge se pehle dashboard se chalana, phone (Tailscale) ya user ki ijazat se public link ([docs/PREVIEW.md](docs/PREVIEW.md))
+- **Incidents:** app ki error signed request se aati hai, ek error ka ek ticket, fix ke baad wapas aaye to naya task. Public repo ke issue mein error ka paigham nahi jata ([docs/INCIDENTS.md](docs/INCIDENTS.md))
+- **CI/CD:** is repo ka GitHub Actions workflow, `ci_status`, `setup_ci`, `require_ci`. Deploy template sirf haath se, manzoori ke saath ([docs/CI.md](docs/CI.md))
+- CI fail ho ya agent review tabdeeli maange to bot kisi bhi project mein "merge karo" nahi kehta
+- Tests: poora suite 608 mein se 607 pass, nakli GitHub/Discord par. 1 preview test sirf PID dekhta tha; ab PID, waqt aur program teeno dekhta hai, us ke baad 13/13. Aakhri tabdeeliyon ke baad mutalliqa files dobara: sab pass. Dashboard farzi data par desktop aur phone par dekha
+- **Verify nahi hua:** asli Claude session mein subagents, asli app ka preview, Tailscale/cloudflared, asli app se error, asli Discord par naye cards, doosre projects mein bana workflow
+
 ### Baqi kaam (pending)
 - [x] Asli test, alag private repo aur asli Discord webhook par: setup, issue, branch, checklist update, checks (2/2 pass), PR. Bot ne Discord par har qadam "done" bataya
 - [ ] Asli test baqi: merge ke baad ki haalat, GitHub webhooks, Discord bot, do agents ka handover, runner

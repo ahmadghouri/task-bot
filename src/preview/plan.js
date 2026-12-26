@@ -48,8 +48,18 @@ export function serviceFolder(dir, cwd) {
   return real;
 }
 
+function hasSettings(root) {
+  try {
+    return Boolean(loadPreviewConfig(root));
+  } catch {
+    return true; // broken settings are reported later
+  }
+}
+
 // null = the project has no preview settings.
 export async function buildPreviewPlan(task, project) {
+  // Without settings the folder of the task does not matter, so the owner is not told to change it.
+  if (!hasOwnWorktree(task) && project.paths?.length && !project.paths.some(hasSettings)) return null;
   const { dir, mainRoot } = await worktreeOf(task, project);
   const config = loadPreviewConfig(mainRoot);
   if (!config) return null;

@@ -62,6 +62,13 @@ export function ciOf({ headRefOid: sha, statusCheckRollup: checks }, previous, r
 const summary = (ci) => JSON.stringify(ci ? [ci.state, ci.sha, (ci.failed || []).map((f) => [f.name, f.url]), ci.missing || []] : null);
 export const sameCi = (a, b) => summary(a) === summary(b);
 
-// Why a task may not be called ready to merge yet: the CI state, or null. Only for projects that ask for it.
+// Why the user should not be told to merge yet, or null. A known failure counts in every project;
+// waiting for a result only where require_ci asks for it.
+export function mergeBlocker(task, project) {
+  if (task.team?.verdict === "changes_requested" && !task.team.stale) return "agent_review";
+  return task.active && task.pr_url && task.ci?.state === "failed" ? "failed" : waitsForCi(task, project);
+}
+
+// The CI state a project with require_ci still waits on, or null.
 export const waitsForCi = (task, project) =>
   (project?.ci_required && task.active && task.pr_url && task.ci?.state !== "passed" ? task.ci?.state || "none" : null);

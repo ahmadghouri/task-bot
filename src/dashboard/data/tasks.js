@@ -1,7 +1,7 @@
 // Data for the task table: one page of tasks, filtered and sorted by the database.
 import { z } from "zod";
 import { KIND_NAMES } from "../../domain/kinds.js";
-import { waitsForCi } from "../../domain/pull-request.js";
+import { mergeBlocker } from "../../domain/pull-request.js";
 import { STATUSES } from "../../domain/status.js";
 import { BotError } from "../../errors.js";
 import { Project, Task } from "../../models/index.js";
@@ -9,7 +9,7 @@ import { clean } from "../../reports/text.js";
 
 const MAX_ROWS = 10_000; // a list never counts or skips further than this
 const LIMITS = { maxTimeMS: 10_000 };
-const FIELDS = "project number title status kind priority agent issue issue_url branch pr_url pr_draft tests_verified review ci active started_at updated_at";
+const FIELDS = "project number title status kind priority agent issue issue_url branch pr_url pr_draft tests_verified review ci team active started_at updated_at";
 
 // Names that stand for several statuses. needs_you, working and done are also counted on the home page (home-data.ts).
 const GROUPS = {
@@ -65,7 +65,7 @@ const row = (t, names, withCi) => ({
   testsVerified: t.tests_verified ?? null,
   review: text(t.review, 40),
   ci: text(t.ci?.state, 40),
-  ciWaiting: waitsForCi(t, withCi.get(String(t.project))), // only with require_ci
+  ciWaiting: mergeBlocker(t, withCi.get(String(t.project))),
   startedAt: iso(t.started_at),
   updatedAt: iso(t.updated_at),
 });

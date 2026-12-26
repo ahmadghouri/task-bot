@@ -1,7 +1,7 @@
 // Data of the overview page: task counts, what needs attention, and recent activity.
 import { z } from "zod";
 import { whyBlocked } from "../../discord-bot/queries.js";
-import { waitsForCi } from "../../domain/pull-request.js";
+import { mergeBlocker } from "../../domain/pull-request.js";
 import { Project, Task, TaskEvent, TestRun } from "../../models/index.js";
 import { countTasks, iso, narrow, parseParams, projectId, projectRefs, scopeOf, text, webUrl } from "./overview-shared.js";
 
@@ -11,7 +11,7 @@ const RUNS_PER_TASK = 20; // newest check runs looked at per task
 const RAN_HERE = { source: { $in: ["project", "agent"] } }; // Task Bot ran it itself; what an agent only reports proves nothing
 const MAX_ACTIVITY = 10_000;
 const STALE_STATUSES = ["planning", "in_progress", "testing", "testing_failed", "blocked", "review"]; // waiting in the backlog is normal
-const FIELDS = "project number title status kind priority agent issue issue_url branch pr_url pr_draft review ci active updated_at";
+const FIELDS = "project number title status kind priority agent issue issue_url branch pr_url pr_draft review ci team active updated_at";
 
 export const overviewParams = z.strictObject({
   project: projectId.optional(),
@@ -91,7 +91,7 @@ export async function getOverview(scope, params) {
     attention: {
       blocked: list(blocked, (t) => { const w = why.get(String(t._id)); return { blocked_since: iso(w?.since), reason: w?.reason || null }; }),
       checks_failing: failing,
-      waiting_review: list(review, (t) => ({ ci_waiting: waitsForCi(t, withCi.get(String(t.project))) })),
+      waiting_review: list(review, (t) => ({ ci_waiting: mergeBlocker(t, withCi.get(String(t.project))) })),
       stale: { ...list(stale), days: staleDays },
     },
     token_usage: null, // not recorded

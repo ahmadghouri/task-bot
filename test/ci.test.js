@@ -175,7 +175,8 @@ test("the user hears of a failure and of a pass once, and only with require_ci",
   const failed = await x.look({ statusCheckRollup: [check("lint", "FAILURE"), check("test", "FAILURE")] });
   assert.equal((await x.look({})).version, failed.version, "looking again changes nothing");
   assert.match(nextStep(failed, x.project), /CI fail/);
-  assert.match(nextStep(failed), /merge karein/, "unchanged without the setting");
+  assert.match(nextStep(failed), /CI fail/, "a known failure counts without the setting too");
+  assert.match(nextStep({ ...failed, ci: { state: "pending" } }), /merge karein/, "nothing to wait for without the setting");
   const detail = await taskDetail(access, { id: String(x.task._id) });
   assert.deepEqual([detail.ci_checks.required, detail.ci_checks.waiting, detail.ci_checks.failed.map((f) => f.name), detail.ci_checks.missing], [true, "failed", ["CI / lint", "CI / test"], ["test"]]);
   assert.equal((await listTasks(access, {})).items[0].ciWaiting, "failed");

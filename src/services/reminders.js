@@ -3,7 +3,7 @@ import { connectDb, inTransaction } from "../db/connection.js";
 import { webhookOf } from "../discord.js";
 import { setting } from "../env.js";
 import { prOfBranch } from "../github.js";
-import { waitsForCi } from "../domain/pull-request.js";
+import { mergeBlocker } from "../domain/pull-request.js";
 import { NotificationJob, Project, Task } from "../models/index.js";
 import { redact } from "../redact.js";
 import { hourIn, reportZone } from "../reports/period.js";
@@ -35,7 +35,8 @@ export function isDue(task, now, quiet) {
   return count < MAX && now - (count ? task.reminder.at : task.updated_at) >= (count ? AGAIN : quiet);
 }
 
-const CI_STEP = {
+const MERGE_STEP = {
+  agent_review: "Agent review ne changes maange hain. Agent se kahein: resume_task, phir join_team (role: coder).",
   failed: "CI fail hai. Agent se kahein: resume_task, phir ci_status dekh kar theek kare.",
   pending: "CI abhi pass nahi hua. Us ke baad merge karein.",
   none: "CI ka koi nateeja nahi aaya. Agent se kahein: ci_status.",
@@ -47,7 +48,7 @@ export function nextStep(task, project) {
   if (task.status === "blocked") return "Kaam ruka hua hai. Rukawat door kar ke agent se kahein: resume_task.";
   if (task.status === "testing_failed") return "Tests fail hain. Agent se kahein: resume_task, phir tests theek kare.";
   if (task.status === "review" && task.review === "changes_requested") return "PR par changes maange gaye hain. Agent se kahein: resume_task.";
-  if (task.status === "review") return CI_STEP[waitsForCi(task, project)] || "PR tayyar hai. Dekh kar merge karein.";
+  if (task.status === "review") return MERGE_STEP[mergeBlocker(task, project)] || "PR tayyar hai. Dekh kar merge karein.";
   if (task.pr_url) return "PR abhi draft hai. Agent se kahein: resume_task, phir finish_task.";
   if (task.checklist?.length && !left) return "Kaam mukammal hai lekin PR nahi bana. Agent se kahein: finish_task chala kar PR bana do.";
   return `Kaam adhoora hai${left ? ` (${left} step baqi)` : ""}. Agent se kahein: resume_task.`;

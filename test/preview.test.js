@@ -11,6 +11,7 @@ import { Preview, Task, TaskEvent } from "../src/models/index.js";
 import { previewConfig, readEnvFile } from "../src/preview/config.js";
 import { buildPreviewPlan } from "../src/preview/plan.js";
 import { descendants } from "../src/preview/tree.js";
+import { processMatches } from "../src/runner/process.js";
 import { stopPreview } from "../src/services/previews.js";
 import { BOT, db, git } from "./support/harness.mjs";
 import { alive, app, ask, script, setup, until } from "./support/previews.mjs";
@@ -135,7 +136,9 @@ test("backend and frontend behind one address, with test values and without the 
   assert.ok(end.delete_at > new Date());
   await until(async () => !(await s.saved()).preview);
   assert.equal(await TaskEvent.countDocuments({ task: s.task._id, type: "preview" }), 2);
-  assert.deepEqual(p.services.map((x) => alive(x.pid)), [false, false]);
+  // not only the PID: on a busy PC Windows soon gives it to another program
+  const ours = (x) => processMatches({ pid: x.pid, startedAt: x.pid_started_at, command: process.execPath });
+  assert.deepEqual(await Promise.all(p.services.map(ours)), [false, false]);
   await assert.rejects(ask(p.port, "/", { host }));
 });
 
