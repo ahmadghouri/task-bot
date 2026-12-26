@@ -8,6 +8,7 @@ import { hasOwnWorktree, isInside, listWorktrees, samePath } from "../git/worktr
 import { Task } from "../models/index.js";
 import { findByBranch, findById } from "../repositories/tasks.js";
 import { openProject } from "../services/projects.js";
+import { livePreview } from "../services/previews.js";
 import { record } from "../services/tasks.js";
 import { syncMerged } from "../sync.js";
 import { projectDir } from "./common.js";
@@ -72,6 +73,7 @@ async function planBranch({ repo }, task, trees, blockers) {
 async function makePlan(ctx, task) {
   const blockers = [];
   if (task.active) return { blockers: [`TB-${task.number} abhi chal raha hai (${task.status}). Sirf merged ya cancelled task saaf hota hai`] };
+  if (await livePreview(task._id)) blockers.push("is folder mein preview abhi chal raha hai. Task khatam hone par wo khud band hota hai, thori dair baad dobara chalao (dashboard khula ho)");
   const trees = await listWorktrees(ctx.repo.root);
   const worktree = await planWorktree(ctx, task, trees, blockers);
   if (task.status === "cancelled") return { blockers, worktree, keepBranch: true };

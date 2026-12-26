@@ -3,7 +3,7 @@ import { KINDS } from "../domain/kinds.js";
 import { humanDuration } from "../util.js";
 
 // A change to one of these updates the card.
-export const CARD_FIELDS = ["status", "agent", "branch", "checklist", "checklist_done", "tests_summary", "tests_verified", "pr_url", "pr_draft", "review", "ci"];
+export const CARD_FIELDS = ["status", "agent", "branch", "checklist", "checklist_done", "tests_summary", "tests_verified", "pr_url", "pr_draft", "review", "ci", "preview"];
 
 const STATUS = {
   backlog: ["⚪ Backlog", 0x95a5a6],
@@ -66,6 +66,7 @@ export function taskCard(task, projectName) {
       field("Pull Request", task.pr_url ? task.pr_url + (task.pr_draft ? " (draft)" : "") : "Abhi nahi bana", false),
       ...(REVIEW[task.review] ? [field("Code review", REVIEW[task.review])] : []),
       ...(task.ci ? [field("CI", `${CI[task.ci.state]} (${task.ci.sha.slice(0, 7)})`)] : []),
+      ...(task.preview ? [field("Preview", `🟢 ${task.preview.url || "Chal raha hai, sirf task-bot wale PC par"} (${task.preview.sha?.slice(0, 7)})`, false)] : []),
       field("Issue", task.issue_url || `#${task.issue}`, false),
     ],
   };

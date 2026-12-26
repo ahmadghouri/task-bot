@@ -33,6 +33,7 @@ export const Task = define("Task", "tasks", {
   issue_state: { type: String, enum: ["OPEN", "CLOSED"] },
   review: { type: String, enum: ["none", "approved", "changes_requested"] },
   ci: { type: new Schema({ state: { type: String, enum: ["pending", "passed", "failed"], required: true }, sha: { type: String, required: true } }, { _id: false }) },
+  preview: { type: new Schema({ state: { type: String, enum: ["running"], required: true }, sha: String, url: String }, { _id: false }) }, // only while one runs; url only when other devices can open it
   tests_verified: Boolean,
   tests_summary: { type: String, maxlength: 1024 }, // one line per check, never command output
   reopened: { type: Number, default: 0 },
