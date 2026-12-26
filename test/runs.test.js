@@ -182,7 +182,10 @@ test("tools: request says what the owner has to do, status shows it, stop needs 
 test("no MCP tool can approve, and the approval script refuses anything but a terminal", async (t) => {
   const s = await setup(t), run = await s.request(), server = await s.x.server();
   const { tools: list } = await server.client.listTools();
-  assert.deepEqual(list.filter((x) => /approve|approval|manzoor/i.test(JSON.stringify([x.name, x.inputSchema]))), []);
+  // submit_review approves a commit, never a run: it has no way to name one.
+  const review = list.find((x) => x.name === "submit_review");
+  assert.deepEqual(Object.keys(review.inputSchema.properties).sort(), ["agent", "commit", "findings", "project_dir", "summary", "task", "verdict"]);
+  assert.deepEqual(list.filter((x) => x !== review && /approve|approval|manzoor/i.test(JSON.stringify([x.name, x.inputSchema]))), []);
   assert.ok((await server.call("request_run", { project_dir: s.dir, approve: true, confirm: true })).isError, "off by default");
   assert.equal(git(s.dir, "status", "--porcelain"), "");
 

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { loadRoutes } from "../src/dashboard/server/areas.js";
-import { Task, TestRun } from "../src/models/index.js";
+import { Incident, Lesson, Task, TestRun } from "../src/models/index.js";
 import { seed } from "../scripts/seed/data.js";
 import { startDashboard } from "./support/dashboard.mjs";
 import { db } from "./support/harness.mjs";
@@ -18,6 +18,8 @@ const needed = { "/api/reports": "?kind=daily", "/api/board/column": "?status=re
 async function idFor(path, project) {
   if (path.startsWith("/api/tasks/")) return (await Task.findOne({ project: project._id, status: "merged" }).lean())._id;
   if (path.startsWith("/api/test-runs/")) return (await TestRun.findOne({ project: project._id }).lean())._id;
+  if (path.startsWith("/api/incidents/")) return (await Incident.findOne({ project: project._id }).lean())._id;
+  if (path.startsWith("/api/lessons/")) return (await Lesson.findOne({ project: project._id }).lean())._id;
   return project._id;
 }
 const address = async (route, project) => route.path.replace(":id", await idFor(route.path, project)) + (needed[route.path] ?? "");
